@@ -1,0 +1,31 @@
+{
+  "//": "Shared, tracked VS Code settings. Copy into .vscode/settings.json locally (that file is gitignored). Machine-specific paths belong there, not here.",
+
+  "files.associations": {
+    "*.sql": "jinja-sql",
+    "**/models/**/*.yml": "yaml",
+    "dbt_project.yml": "yaml",
+    "selectors.yml": "yaml"
+  },
+
+  "files.eol": "\n",
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+
+  "[markdown]": {
+    "files.trimTrailingWhitespace": false
+  },
+
+  "//fabric": "Fabric-generated item definitions are byte-sensitive. Never let the editor reformat, re-encode, or trim them.",
+  "[json]": {
+    "editor.formatOnSave": false
+  },
+  "files.exclude": {
+    "**/target": true,
+    "**/dbt_packages": true,
+    "**/__pycache__": true
+  },
+
+  "sqlfluff.dialect": "tsql",
+  "sql.connections": []
+}

@@ -1,0 +1,24 @@
+# Normalize line endings on commit; check out native.
+* text=auto eol=lf
+
+*.sql   text
+*.yml   text
+*.yaml  text
+*.md    text
+*.json  text
+*.py    text
+
+# ── Fabric item definitions ────────────────────────────────────────────────────
+# Fabric generates these files and is sensitive to their exact bytes. Do not let
+# Git rewrite line endings or add a BOM inside a Fabric item directory.
+# A sibling repo lost a whole report to a 3-byte BOM on 2026-08-12.
+fabric/** -text
+
+# Notebook content is Fabric-generated source; leave it byte-exact.
+**/notebook-content.py -text
+**/.platform          -text
+
+# TMDL / PBIR (semantic models and reports) are UTF-8 without BOM, CRLF.
+*.tmdl  -text
+*.pbir  -text
+*.pbism -text

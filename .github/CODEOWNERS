@@ -1,0 +1,16 @@
+# CODEOWNERS — guide §37
+#
+# Do not invent GitHub team names. Until real teams exist on this repository,
+# ownership is the repo owner. Replace with actual @org/team handles as the
+# team grows; add one line per domain and per Fabric workspace.
+
+*                                   @rusloc
+
+# ── dbt domains ────────────────────────────────────────────────────────────────
+# /models/sales/                    @org/sales-data-team
+# /models/finance/                  @org/finance-data-team
+
+# ── Fabric workspaces ──────────────────────────────────────────────────────────
+# Each workspace folder is an ownership AND deployment boundary (guide §54).
+# /fabric/workspaces/data-platform/ @org/data-platform-team
+# /fabric/workspaces/analytics/     @org/bi-team

@@ -1,37 +1,54 @@
-# ── secrets — never commit ─────────────────────────────────
-.env
-.env.*
-!.env.example
-profiles.yml
-*.pem
-*.key
-
-# ── dbt ────────────────────────────────────────────────────
-DBT/target/
-DBT/dbt_packages/
-DBT/logs/
-target/
-dbt_packages/
-logs/
-
-# ── python ─────────────────────────────────────────────────
+# ── Python ─────────────────────────────────────────────────────────────────────
 .venv/
 venv/
 __pycache__/
-*.py[cod]
+*.pyc
 .pytest_cache/
 .ruff_cache/
 
-# ── notebooks ──────────────────────────────────────────────
+# ── dbt generated ──────────────────────────────────────────────────────────────
+target/
+logs/
+dbt_packages/
+
+# ── dbt local profile ──────────────────────────────────────────────────────────
+profiles.yml
+
+# ── environment / secrets ──────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ── SQL database project output ────────────────────────────────────────────────
+# Fabric Warehouse items are database projects; their build output is generated.
+**/bin/
+**/obj/
+
+# ── notebooks ──────────────────────────────────────────────────────────────────
 .ipynb_checkpoints/
 
-# ── local / editor ─────────────────────────────────────────
-__backup__/
+# ── temp files ─────────────────────────────────────────────────────────────────
+tmp/
+temp/
+*.tmp
+
+# ── OS ─────────────────────────────────────────────────────────────────────────
 .DS_Store
 Thumbs.db
 
-# stray log files — but NOT the .log/ journal directory, which is tracked.
-# `*.log` alone matches the `.log` dir itself (git's `*` matches the empty string).
-*.log
-!/.log/
-!/.log/**
+# ── VS Code — keep shared settings only ────────────────────────────────────────
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.shared.json
+
+# ── local ──────────────────────────────────────────────────────────────────────
+__backup__/
+
+# NOTE: no bare `*.log` rule. Git's `*` matches the empty string, so `*.log`
+# would also match the tracked `.log/` journal directory. `logs/` above already
+# covers dbt's generated log folder.
+#
+# Before adding a broad ignore rule, verify it cannot hide a required Fabric
+# item file under fabric/ (guide §38).
