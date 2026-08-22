@@ -1,0 +1,55 @@
+# dbt selectors — guide §12, §23
+#
+# Fabric dbt Jobs should target a NAMED SELECTOR, never a hand-maintained list of
+# models. A job configured as `dbt build --selector daily_core` keeps working as
+# models are added; a job listing 200 model names does not.
+#
+# Tag taxonomy (keep in sync with dbt_project.yml and model configs):
+#
+#   domain:<name>    domain:shared, domain:sales, domain:finance …
+#   layer:<name>     layer:staging, layer:intermediate, layer:marts
+#   cadence:<name>   cadence:hourly, cadence:daily, cadence:weekly
+#   tier:<name>      tier:core (business-critical), tier:reporting
+#
+# Cadence and tier are set per-model in YAML, not project-wide — they describe
+# how a model is operated, which is a per-model fact.
+
+selectors:
+
+  - name: daily_core
+    description: >
+      Business-critical models on a daily cadence, plus everything they depend on.
+      The default nightly build.
+    default: false
+    definition:
+      union:
+        - method: tag
+          value: "cadence:daily"
+          parents: true
+        - method: tag
+          value: "tier:core"
+          parents: true
+
+  - name: hourly
+    description: Models that must refresh intra-day, plus upstream dependencies.
+    definition:
+      method: tag
+      value: "cadence:hourly"
+      parents: true
+
+  - name: marts_only
+    description: >
+      The consumable star schema. Useful for a fast rebuild when staging is
+      known-good and only mart logic changed.
+    definition:
+      method: tag
+      value: "layer:marts"
+
+  - name: shared
+    description: Everything in the shared domain.
+    definition:
+      method: tag
+      value: "domain:shared"
+
+# Adding a domain? Add a `domain:<name>` selector here only if it is operationally
+# needed — a selector nobody schedules is dead config (guide §48).

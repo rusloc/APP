@@ -1,0 +1,71 @@
+name: "iss_dwh"
+version: "1.0.0"
+config-version: 2
+require-dbt-version: [">=1.9.0", "<2.0.0"]
+
+profile: "iss_dwh"
+
+# The repository root IS the dbt project root — deliberate, so a GitHub-connected
+# Fabric dbt Job can pull this project directly. See fabric-git-setup-ai-guide.md §3.
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+target-path: "target"
+clean-targets: ["target", "dbt_packages", "logs"]
+
+flags:
+  cache_selected_only: true           # Fabric: only list schemas touched by this run (catalog locks)
+  send_anonymous_usage_stats: false
+  require_explicit_package_overrides_for_builtin_materializations: true
+
+vars:
+  max_batch_size: 200                 # seed insert batch size (Fabric 2100-parameter limit)
+  lookback_days: 3                    # default incremental lookback window
+  date_dim_start: "2015-01-01"
+  date_dim_end: "2035-12-31"
+
+# ── Models: DOMAIN first, LAYER second (guide §8) ──────────────────────────────
+#
+# Config is path-based, so each domain repeats the three layer blocks. That is the
+# cost of domain-first and it is intentional: it keeps ownership, tags and schemas
+# per-domain instead of forcing every domain through one shared layer config.
+#
+# To add a domain, copy the `shared:` block below, rename it, and follow
+# docs/domains/README.md. Keep `+tags` in sync — selectors.yml depends on them.
+#
+models:
+  iss_dwh:
+    +persist_docs: {relation: true, columns: true}
+
+    shared:
+      +tags: ["domain:shared"]
+      staging:
+        +schema: staging
+        +materialized: view
+        +tags: ["layer:staging"]
+      intermediate:
+        +schema: intermediate
+        +materialized: view
+        +tags: ["layer:intermediate"]
+      marts:
+        +schema: marts
+        +materialized: table
+        +tags: ["layer:marts"]
+
+snapshots:
+  iss_dwh:
+    +schema: snapshots
+
+seeds:
+  iss_dwh:
+    +schema: seeds
+    +quote_columns: false
+
+tests:
+  iss_dwh:
+    +store_failures: true
+    +schema: dbt_test_failures
