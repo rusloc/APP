@@ -1,7 +1,0 @@
-# dbt-core and dbt-fabric share a versioning scheme; keep minor versions aligned.
-dbt-core>=1.9,<2.0
-dbt-fabric>=1.9,<2.0
-sqlfluff>=3.2
-sqlfluff-templater-dbt>=3.2
-pre-commit>=3.7
-python-dotenv>=1.0

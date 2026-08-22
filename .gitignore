@@ -43,6 +43,10 @@ Thumbs.db
 !.vscode/extensions.json
 !.vscode/settings.shared.json
 
+# ── AI assistant tooling ───────────────────────────────────────────────────────
+CLAUDE.md
+.claude/
+
 # ── local ──────────────────────────────────────────────────────────────────────
 __backup__/
 
