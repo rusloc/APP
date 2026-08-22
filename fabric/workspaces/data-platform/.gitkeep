@@ -1,0 +1,9 @@
+Placeholder so this folder exists for the Fabric workspace Git connection.
+
+Connect the Fabric DEV workspace to exactly:  /fabric/workspaces/data-platform
+
+Then create items IN FABRIC and sync Fabric -> Git. Fabric-generated item
+directories land here as siblings of this file. Delete this placeholder once the
+first item is synced.
+
+Do not hand-author item definitions here. See ../../README.md.
