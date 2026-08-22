@@ -51,5 +51,24 @@ selectors:
       method: tag
       value: "domain:shared"
 
+  - name: shop
+    description: >
+      Everything in the shop domain — the dbt-on-Fabric scenario kit.
+      This is what the Fabric dbt Job runs: `dbt build --selector shop`.
+    definition:
+      method: tag
+      value: "domain:shop"
+
+  - name: scenario_a1
+    description: >
+      Scenario A1 only — the shop staging views and their tests. Narrow target
+      for the first end-to-end Fabric dbt Job run.
+    definition:
+      intersection:
+        - method: tag
+          value: "domain:shop"
+        - method: tag
+          value: "layer:staging"
+
 # Adding a domain? Add a `domain:<name>` selector here only if it is operationally
 # needed — a selector nobody schedules is dead config (guide §48).

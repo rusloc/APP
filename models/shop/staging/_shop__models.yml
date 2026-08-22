@@ -1,0 +1,140 @@
+version: 2
+
+models:
+
+  - name: stg_shop__customers
+    description: >
+      One row per customer, as of the latest extract. Typed and key-normalised;
+      no joins, no filtering. Scenario A1.
+    columns:
+      - name: customer_id
+        description: Natural key. Grain of this model.
+        tests:
+          - unique
+          - not_null
+      - name: country_code
+        description: >
+          ISO-2, upper-cased. The raw column holds 9 distinct values because 5 of
+          40 rows are lowercase; after upper(trim()) there are 6. That collapse
+          is the whole point of A1 - without it a join to country_codes.iso2
+          drops those rows silently under BIN2 collation.
+        tests:
+          - accepted_values:
+              values: ['CA', 'DE', 'FR', 'GB', 'JP', 'US']
+      - name: segment
+        tests:
+          - accepted_values:
+              values: ['consumer', 'smb', 'enterprise']
+      - name: email
+        description: Lower-cased and trimmed.
+      - name: is_active
+        description: Batch 2 deactivates customer 15.
+      - name: modified_at
+        tests:
+          - not_null
+
+  - name: stg_shop__products
+    description: One row per product, as of the latest extract. Scenario A1.
+    columns:
+      - name: product_id
+        description: Natural key. Grain of this model.
+        tests:
+          - unique
+          - not_null
+      - name: category
+        tests:
+          - accepted_values:
+              values: ['hardware', 'software', 'service']
+      - name: unit_price
+        description: Current list price. Batch 2 raises product 110 by 10%.
+        tests:
+          - not_null
+
+  - name: stg_shop__orders
+    description: >
+      One row per row in the orders extract - NOT one row per order. Batch 2
+      re-sends order_id 1157 twice, and staging keeps both by design.
+      Deduplication happens in fct_orders (A3). Scenario A1.
+    columns:
+      - name: order_id
+        description: Natural key of the order, but not unique in this model.
+        tests:
+          # WARN, not ERROR. The duplicate in batch 2 is deliberate curriculum:
+          # this test is meant to fire and tell you the delta arrived, not to
+          # break the build. It becomes an error-severity test on fct_orders,
+          # where dedup has actually happened.
+          - unique:
+              severity: warn
+          - not_null
+      - name: order_status
+        tests:
+          - accepted_values:
+              # All six seed values, not just the five present today - a status
+              # progression in a later batch must not fail this test.
+              values: ['new', 'paid', 'shipped', 'delivered', 'cancelled', 'refunded']
+      - name: currency
+        tests:
+          - accepted_values:
+              values: ['EUR', 'GBP', 'USD']
+      - name: updated_at
+        description: Incremental watermark for A3.
+        tests:
+          - not_null
+      - name: is_deleted
+        description: Soft-delete flag. Batch 2 soft-deletes one order.
+
+  - name: stg_shop__order_lines
+    description: >
+      One row per order line. Composite grain (order_id, line_no) - uniqueness is
+      checked by a singular test, since the built-in unique test is single-column
+      and dbt_utils is unavailable on Fabric. Scenario A1.
+    columns:
+      - name: order_id
+        tests:
+          - not_null
+      - name: line_no
+        tests:
+          - not_null
+      - name: quantity
+        tests:
+          - not_null
+      - name: unit_price
+        description: Price at order time. Diverges from products.unit_price by design.
+
+  - name: stg_shop__events
+    description: >
+      One row per row in the events extract. 20 batch-2 rows re-send batch-1
+      event_ids, so event_id is not unique across batches. Scenario A1.
+    columns:
+      - name: event_id
+        tests:
+          # WARN for the same reason as stg_shop__orders.order_id - the overlap
+          # is the A5 append-vs-dedupe lesson, not a defect.
+          - unique:
+              severity: warn
+          - not_null
+      - name: event_type
+        tests:
+          - accepted_values:
+              values: ['page_view', 'login', 'add_to_cart', 'checkout']
+      - name: event_at
+        description: Event time; the microbatch column in A7.
+        tests:
+          - not_null
+
+  - name: stg_shop__fx_rates
+    description: >
+      One row per (rate_date, currency). Batch 2 restates three February dates
+      with new values for existing keys. Scenario A1.
+    columns:
+      - name: rate_date
+        tests:
+          - not_null
+      - name: currency
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['EUR', 'GBP', 'USD']
+      - name: rate_to_eur
+        tests:
+          - not_null

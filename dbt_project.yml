@@ -28,6 +28,12 @@ vars:
   date_dim_start: "2015-01-01"
   date_dim_end: "2035-12-31"
 
+  # true  -> a model's custom schema is used verbatim  (+schema: pub -> pub)
+  # false -> dbt's default prefixing                   (+schema: pub -> dev_me_pub)
+  # See macros/utilities/generate_schema_name.sql. Keep true so the Fabric dbt
+  # Job lands models in `pub` regardless of the schema its connection defaults to.
+  use_flat_schemas: true
+
 # ── Models: DOMAIN first, LAYER second (guide §8) ──────────────────────────────
 #
 # Config is path-based, so each domain repeats the three layer blocks. That is the
@@ -53,6 +59,23 @@ models:
         +tags: ["layer:intermediate"]
       marts:
         +schema: marts
+        +materialized: table
+        +tags: ["layer:marts"]
+
+    # shop — the dbt-on-Fabric scenario kit (raw -> pub).
+    # Everything lands in ONE schema, `pub`, because that is the published
+    # surface for this exercise. Layer separation is by model prefix
+    # (stg_/int_/dim_/fct_), not by schema.
+    shop:
+      +schema: pub
+      +tags: ["domain:shop"]
+      staging:
+        +materialized: view
+        +tags: ["layer:staging", "cadence:daily", "tier:core"]
+      intermediate:
+        +materialized: view
+        +tags: ["layer:intermediate"]
+      marts:
         +materialized: table
         +tags: ["layer:marts"]
 

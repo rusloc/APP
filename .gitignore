@@ -52,3 +52,4 @@ __backup__/
 #
 # Before adding a broad ignore rule, verify it cannot hide a required Fabric
 # item file under fabric/ (guide §38).
+dbt_scenarios.zip

@@ -1,0 +1,78 @@
+version: 2
+
+sources:
+  - name: shop
+    description: >
+      Raw landing zone for the dbt-on-Fabric scenario kit. Loaded from the
+      batch_1/ and batch_2/ CSV extracts by sql/migrations/001_init_raw_scenarios.sql
+      plus COPY INTO (or dbt seeds). Tables are 1:1 with the CSVs.
+    schema: raw
+
+    # `database` is deliberately omitted so the source resolves against whatever
+    # warehouse the active target points at (DWH here). Hardcoding it would break
+    # the moment this project runs against a different warehouse.
+
+    tables:
+
+      - name: customers
+        description: Full extract, mutable. 40 rows per batch.
+        columns:
+          - name: customer_id
+            description: Natural key. Batch 2 hard-deletes id 40 and adds id 41.
+          - name: country_code
+            description: >
+              ISO-2. MIXED CASE ON PURPOSE - 5 of 40 rows are lowercase in
+              batch 1. Under BIN2 collation 'de' <> 'DE', so a join to
+              country_codes.iso2 silently drops those rows unless staging
+              normalises. This is the A1 lesson; do not clean it upstream.
+
+      - name: products
+        description: Full extract, mutable. 15 rows per batch.
+        columns:
+          - name: product_id
+            description: Natural key. Batch 2 discontinues 105 and raises 110's price 10%.
+
+      - name: orders
+        description: >
+          Incremental extract. 152 rows batch 1, 47 batch 2.
+          Batch 2 contains ONE EXACT DUPLICATE ROW (order_id 1157) by design.
+        columns:
+          - name: order_id
+            description: Natural key. NOT unique in batch 2 - see table description.
+          - name: updated_at
+            description: Incremental watermark.
+          - name: is_deleted
+            description: Soft-delete flag. Batch 2 soft-deletes one order.
+
+      - name: order_lines
+        description: Incremental extract. 385 rows batch 1, 112 batch 2.
+        columns:
+          - name: order_id
+            description: Composite key part 1.
+          - name: line_no
+            description: Composite key part 2.
+          - name: unit_price
+            description: >
+              Price AT ORDER TIME - deliberately diverges from products.unit_price
+              once a product's price changes. Which one is "right" is a modelling
+              decision, not a data error.
+
+      - name: events
+        description: >
+          Append-only stream. 364 rows batch 1, 61 batch 2.
+          20 of the batch-2 rows RE-SEND batch-1 event_ids by design.
+        columns:
+          - name: event_id
+            description: NOT unique across batches - see table description.
+          - name: event_at
+            description: Event time; the microbatch column in later scenarios.
+
+      - name: fx_rates
+        description: >
+          Daily rates. 84 rows batch 1, 12 batch 2. Batch 2 RESTATES
+          2026-02-26..28 with different values and adds 2026-03-01.
+        columns:
+          - name: rate_date
+            description: Composite key part 1.
+          - name: currency
+            description: Composite key part 2.
