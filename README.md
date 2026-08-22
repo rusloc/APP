@@ -1,58 +1,130 @@
 # APP — ISS-GF Fabric Data Platform
 
-Microsoft Fabric artifacts for the **ISS-GF** client: dbt models, T-SQL sources, and Fabric notebooks. Weight is on **dbt and SQL**.
+A **monorepo** for a Microsoft Fabric data platform: a dbt project, Fabric workspace
+item definitions, developer SQL, automation, and documentation in one repository
+with explicit source-of-truth boundaries.
 
-This repo is one subdomain of the ISS-GF client workbench at `d:\__ISS__\`. Its sibling `__REPORTS` (`rusloc/ISS_PBI`) holds the Power BI report stack that consumes the marts built here.
+Architecture contract: [`fabric-git-setup-ai-guide.md`](fabric-git-setup-ai-guide.md).
+It governs layout and is authoritative over any other document here.
+
+## Two Git mechanisms
+
+The repository feeds Fabric through two independent paths. Confusing them is the
+most common way this layout gets broken.
+
+| | **Fabric Workspace Git** | **Fabric dbt Job** |
+|---|---|---|
+| Consumes | `fabric/workspaces/<key>/` | the dbt project at the **repo root** |
+| Direction | two-way sync | one-way pull on job execution |
+| Contains | `.Notebook/`, `.DataPipeline/`, `.Warehouse/`, `.SemanticModel/`, `.Report/`, `.DataBuildToolJob/` | `dbt_project.yml`, `models/`, `macros/`, … |
+
+A Fabric workspace connects to **one** repository + branch + Git folder, and sees
+only that folder. That is why the Fabric root is `fabric/workspaces/<key>/` and not
+the repository root — the root also holds the dbt project, `sql/`, `scripts/` and
+`docs/`, none of which Fabric should see.
+
+**A file being in Git does not mean Fabric executes it.** `sql/`, `scripts/` and
+`docs/` have no deployment route by design.
 
 ## Layout
 
 ```
-DBT/                → the dbt project (not yet scaffolded — see DBT/README.md)
-notebooks/          → Fabric notebooks (.ipynb): ingestion, one-off analysis
-sql/                → non-dbt T-SQL: warehouse DDL, source views, exploration
-context/
-  datasources/
-    sources.md      → Fabric workspace, warehouses, source systems, auth
-    sql/            → one doc per source table: grain, keys, join paths, quirks
-docs/
-  architecture/
-    DESIGN.md       → layer model and target architecture
-    decisions/      → ADRs
-    anti-patterns.md
-.log/               → coms / daily / plan / weekly
-.claude/
-  skills/           → dbt-fabric-warehouse
-  agents/           → dbt-modeler · fabric-sql · fabric-notebooks
-CLAUDE.md           → AI coding instructions (read this first)
+├── dbt_project.yml packages.yml selectors.yml   ← repo root IS the dbt project root
+├── models/<domain>/{staging,intermediate,marts/{dimensions,facts}}
+├── macros/{generic,business,utilities}
+├── tests/{generic,singular}  seeds/  snapshots/  analyses/
+│
+├── fabric/workspaces/<key>/   ← Fabric Git root — generated, do not reorganize
+│
+├── sql/{investigations,reconciliation,administration,migrations,scratch}
+│                              ← developer SQL, NOT deployed
+├── scripts/{python,powershell,fabric-api,github}
+│
+├── docs/
+│   ├── architecture/          ← DESIGN, fabric-workspaces, environment-strategy
+│   ├── domains/               ← business meaning per domain
+│   ├── data-contracts/        ← source table grain, keys, join paths
+│   ├── runbooks/
+│   └── adr/                   ← settled decisions
+│
+├── config/examples/
+├── .github/{workflows,CODEOWNERS,pull_request_template.md}
+├── .vscode/{extensions.json,settings.shared.json}
+│
+├── .claude/                   ← AI agents, skills, permissions
+├── .log/                      ← session journal (coms/daily/plan/weekly)
+└── CLAUDE.md
 ```
 
-`notebooks/` and `sql/` are created when the first artifact lands in them.
+Folders exist only when they have a real use. Add them as work arrives.
 
-## Stack
+## Where does this file go?
 
-dbt Core 1.9.x + the **`dbt-fabric`** adapter → a Fabric **Warehouse** item (not a Lakehouse SQL endpoint — that one is read-only). Auth is Microsoft Entra ID only: `az login` for developers, a service principal for CI.
+| It is… | It goes to |
+|---|---|
+| a dbt model / macro / test / seed / snapshot | the dbt project at the root |
+| a Fabric-generated item definition | `fabric/workspaces/<key>/` |
+| canonical warehouse DDL — control tables, procedures, permanent views | the `.Warehouse` database project |
+| ad-hoc / reconciliation / admin SQL | `sql/` |
+| reusable Python or PowerShell | `scripts/` |
+| documentation | `docs/` |
+| generated / local / secret | nowhere — `.gitignore` it |
+
+Each folder's `README.md` carries the detail.
+
+## Branches
+
+```
+feature/<description> → PR → develop → Fabric DEV → PR → main → TEST/PROD
+```
+
+`develop` is what the Fabric DEV workspace syncs with — load-bearing, not a style
+preference. No substantial development on `main`.
+See [`docs/architecture/environment-strategy.md`](docs/architecture/environment-strategy.md).
 
 ## Getting started
 
-**Current state: greenfield.** The dbt project has not been scaffolded yet — it is gated on the Fabric connection details.
+**Current state: greenfield.** No Fabric items, no dbt models yet.
 
-1. Fill in the workspace, warehouse, and auth details in [`context/datasources/sources.md`](context/datasources/sources.md). Everything is blocked on this.
-2. Scaffold the dbt project — see [`DBT/README.md`](DBT/README.md) for the command and prerequisites.
-3. `az login --tenant <tenant-id>`, then `dbt debug` from `DBT/` to confirm the connection.
+1. Fill in [`docs/architecture/fabric-workspaces.md`](docs/architecture/fabric-workspaces.md) —
+   workspace GUID, SQL endpoint host, warehouse names, tenant. Everything is blocked on this.
+2. Set up dbt locally — [`docs/runbooks/dbt-local-setup.md`](docs/runbooks/dbt-local-setup.md).
+3. Connect the Fabric DEV workspace to `/fabric/workspaces/data-platform` on `develop`.
+4. Create Fabric items **in Fabric first**, then sync to Git and pull. Do not
+   hand-author item definitions.
+5. Add a dbt domain — [`models/README.md`](models/README.md).
 
-## Working in this repo
+## Two things to know before writing SQL
 
-Read [`CLAUDE.md`](CLAUDE.md) first — it carries the conventions, the layer model, the logging routine, and the rules that are not negotiable.
+- **Fabric Warehouse is not SQL Server.** No `ephemeral`, no `LIMIT`, no `nvarchar`,
+  no indexes, no enforced constraints, and a **case-sensitive** collation where
+  `'abc' = 'ABC'` is false. Full rules in `.claude/skills/dbt-fabric-warehouse/`.
+- **dbt tests are the only integrity layer.** Fabric accepts duplicate keys and
+  orphan facts without complaint. Every dim and fact gets `unique` + `not_null`.
 
-Two that matter before you touch anything:
+## Reusing this as a template
 
-- **Fabric Warehouse is not SQL Server.** No `ephemeral`, no `LIMIT`, no `nvarchar`, no indexes, no enforced constraints, and a **case-sensitive** collation where `'abc' = 'ABC'` is false. The full rule set lives in the `dbt-fabric-warehouse` skill under `.claude/skills/`.
-- **dbt tests are the only integrity layer.** Fabric will accept duplicate keys and orphan facts without complaint. Every dim and fact gets `unique` + `not_null` on its key.
+The layout is client-agnostic. To scaffold a new Fabric client:
+
+**Keep as-is:** `fabric/`, the dbt skeleton, `sql/`, `scripts/`, `docs/` structure,
+`config/`, `.github/`, `.vscode/`, `.gitignore`, `.gitattributes`, and the guide.
+
+**Change:**
+1. `dbt_project.yml` — `name:` and `profile:` (currently `iss_dwh`)
+2. `fabric/workspaces/<key>/` — the workspace key, then `fabric/README.md`
+3. `docs/architecture/fabric-workspaces.md` — reset every value to `TODO`
+4. `.github/CODEOWNERS` — real teams
+5. This README and `CLAUDE.md` — client identity
+6. Clear `docs/adr/` of client-specific decisions; keep ADR-002 (layout)
+
+**Optional:** `.claude/` (AI agents, skills, permissions) and `.log/` (session
+journal) are working conventions, not part of the Fabric contract. Drop them if the
+next project does not use them.
 
 ## Related repos
 
 | Repo | Path | What |
 |---|---|---|
-| `rusloc/ISS_PBI` | `d:\__ISS__\__REPORTS` | Power BI report stack (PBIP/TMDL) — consumes the marts built here |
+| `rusloc/ISS_PBI` | `d:\__ISS__\__REPORTS` | Power BI report stack — consumes the marts built here |
 | `rusloc/EMAILER` | `d:\__ISS__\__EMAILER` | Fabric notebook mailer |
-| `rusloc/ISS_DBT` | `d:\__ISS__\__DBT__` | Empty, unused — superseded by [ADR-0001](docs/architecture/decisions/ADR-0001-dbt-project-in-app-repo.md) |
+| `rusloc/ISS_DBT` | `d:\__ISS__\__DBT__` | Empty, unused — superseded by [ADR-001](docs/adr/ADR-001-dbt-project-in-app-repo.md) |

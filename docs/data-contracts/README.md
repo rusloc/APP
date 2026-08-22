@@ -1,7 +1,11 @@
-# Source table documentation
+# Data contracts — source table documentation
 
 > One file per source schema/table: `<schema>.<table>.md`.
-> **This is the single seam for business truth about what the data actually contains.**
+> **This is the single seam for technical truth about what the data actually contains.**
+>
+> Technical truth — grain, keys, join paths, quirks — lives here.
+> Business truth — what the entities mean, how KPIs are defined — lives in
+> [`../domains/`](../domains/).
 
 ## Why this exists
 
@@ -13,7 +17,7 @@ Schema-doc updates land in the **same commit** as the model change that relied o
 
 ## Status
 
-_(Empty — no source systems documented yet. First one lands once the Fabric workspace details in [`../sources.md`](../sources.md) are filled in.)_
+_(Empty — no source systems documented yet. First one lands once the Fabric workspace details in [`../architecture/fabric-workspaces.md`](../architecture/fabric-workspaces.md) are filled in.)_
 
 ## Template
 

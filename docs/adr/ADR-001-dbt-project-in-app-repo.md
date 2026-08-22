@@ -1,8 +1,15 @@
-# ADR-0001 — The dbt project lives in the `__APP__` repo
+# ADR-001 — The dbt project lives in the `__APP__` repo
 
-- **Status:** Accepted
+- **Status:** Accepted — **partially superseded by [ADR-002](ADR-002-monorepo-layout.md)**
 - **Date:** 2026-08-22
 - **Deciders:** USER (Kirill Bezzubkin)
+
+> **What survives:** the dbt project lives in this repository (`rusloc/APP`), not in
+> the separate `rusloc/ISS_DBT` repo. The monorepo reasoning below still holds.
+>
+> **What is reversed:** this ADR placed the project in a `DBT/` subfolder. ADR-002
+> moves it to the **repository root**, so a GitHub-connected Fabric dbt Job can pull
+> it directly. Read every "`DBT/`" below as "repository root".
 
 ## Context
 

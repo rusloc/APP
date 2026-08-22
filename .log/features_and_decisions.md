@@ -7,7 +7,21 @@
 
 ## Decisions
 
+### 2026-08-22 — Monorepo realigned to fabric-git-setup guide v2
+Adopted the guide's canonical structure. The four load-bearing parts: the repository root **is** the dbt project root (so a GitHub-connected Fabric dbt Job can pull it); `fabric/workspaces/<key>/` is the Fabric Git root, two levels deep; models are organized **domain first, layer second**; and where the guide and the `dbt-fabric-warehouse` skill disagree, **the guide governs layout and the skill governs Fabric T-SQL dialect**.
+→ **ADR-002** · reverses the `DBT/` half of ADR-001
+
+### 2026-08-22 — Workspace key is `data-platform`
+The guide's own canonical example (§4.1, §49). Free to change until a Fabric workspace connects to `/fabric/workspaces/data-platform`; fixed afterwards, because renaming breaks the connection.
+
+### 2026-08-22 — The skill's dbt scaffold cannot be run as-is
+`scaffold_project.py` emits layer-first models, a `models/utilities/` folder, flat `macros/`/`tests/`, `int_<entity>_<verb>` naming, and no `selectors.yml` — seven conflicts with guide §2/§8/§9/§10/§13. Scaffolding is now scaffold-then-restructure, or hand-built per `models/README.md`.
+
+### 2026-08-22 — DEV/TEST/PROD lifecycle left open, deliberately
+Guide §34 requires choosing one lifecycle and documenting it. Both options are written up in `docs/architecture/environment-strategy.md` with a recommendation (Git-connected DEV + deployment pipelines to TEST/PROD), but the choice is the USER's and is recorded as pending rather than assumed.
+
 ### 2026-08-22 — dbt project lives in `__APP__/DBT/`
+**Partially reversed same day by ADR-002** — the monorepo conclusion stands; the `DBT/` subfolder does not.
 Not in the sibling `rusloc/ISS_DBT` repo (which exists but holds only a README). One repo per workspace subdomain; dbt, notebooks, and raw SQL share the same context, docs, and log history.
 → **ADR-0001** · consequence: `rusloc/ISS_DBT` is now redundant and should be archived or repurposed.
 
