@@ -45,7 +45,12 @@ vars:
 #
 models:
   iss_dwh:
-    +persist_docs: {relation: true, columns: true}
+    # NO +persist_docs. dbt-fabric does not implement `alter_relation_comment`
+    # or `alter_column_comment`, so enabling it makes EVERY model with a
+    # description fail at the post-create step:
+    #   ERROR: alter_relation_comment macro not implemented for adapter fabric
+    # It is not a silent no-op — it is a hard error. Descriptions live in the
+    # YAML and in `dbt docs`, not in the warehouse catalogue. Do not re-add it.
 
     shared:
       +tags: ["domain:shared"]
