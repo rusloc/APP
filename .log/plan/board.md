@@ -6,17 +6,26 @@
 
 | Item | Blocks | Where |
 |---|---|---|
-| Fabric workspace name + GUID (DEV/PROD) | Git connection, `dbt debug` | `docs/architecture/fabric-workspaces.md` |
-| SQL endpoint host | `dbt debug` | same |
-| Dev + prod warehouse names | `profiles.yml` targets | same |
-| Entra tenant id + service principal | CI auth | same |
-| Source system inventory | first staging model | same + `docs/data-contracts/` |
+| **Install dbt locally** (`dbt: command not found`) | running A1 at all — it is structurally validated only | `docs/runbooks/dbt-local-setup.md` |
+| Fabric workspace **GUID** (DEV) | `dbt debug`, `FABRIC_WORKSPACE_ID` | `docs/architecture/fabric-workspaces.md` |
+| SQL endpoint host (`<guid>.datawarehouse.fabric.microsoft.com`) | `dbt debug` | same |
+| Entra tenant id + service principal | local auth + CI auth | same |
 | **Lifecycle choice — Option A or B** | PROD promotion design | `docs/architecture/environment-strategy.md` |
 | `.env.example` at repo root | guide §2 artifact | blocked by an overbroad `Read(**/.env*)` deny rule in `.claude/settings.json`; content staged at `config/examples/env.example` |
-| Create `develop` branch | Fabric DEV Git binding | git |
+| Connect Fabric DEV workspace to Git | committing the dbt Job item definition | Fabric portal |
 | Claude Code restart | `dbt-fabric-warehouse` skill + 3 agents entering the roster | — |
-| Microsoft Learn MCP authorization | Fabric doc lookups | claude.ai connector settings |
+| Microsoft Learn MCP authorization | Fabric doc lookups; verifying the dbt Job portal steps | claude.ai connector settings |
 | North Star goals | plan/daily carry rule | `CLAUDE.md` |
+
+## Resolved today
+
+- ✅ Workspace name — `NEW_APP_CI_CD_FLOW_TEST`
+- ✅ Warehouse name — `DWH`
+- ✅ `raw` schema created and populated (6 tables, batch 1)
+- ✅ `develop` branch created and pushed
+- ✅ Monorepo layout aligned to guide v2 and committed (4 commits, `50e4e46`)
+- ✅ Scenario A1 committed on `feature/scenario-a1` (`7d4dcca`)
+- ✅ `dbt_scenarios.zip` gitignored; `scenarios.md` tracked as curriculum
 
 ## Known drift — CLAUDE.md and .claude/ are stale
 
@@ -34,12 +43,15 @@ Fix is item M2–M5, M12 in the alignment change list.
 
 ## Next up
 
-1. Fill `docs/architecture/fabric-workspaces.md` (unblocks everything)
-2. Choose the lifecycle option and promote it to an ADR
-3. Create `develop`; connect Fabric DEV to `/fabric/workspaces/data-platform`
-4. Bootstrap the first Fabric item **in Fabric**, sync, pull
-5. First dbt domain + first `stg_` model — `models/README.md`
-6. CI workflow in `.github/workflows/` (dbt deps → parse → compile)
+1. Install dbt; fill the remaining GUID/host/tenant TODOs; `dbt deps && dbt debug && dbt parse`
+2. `dbt build --selector scenario_a1` locally — verify 6 views in `pub`, country_code returns 6 uppercase rows
+3. Push A1 on a feature branch → PR → `develop`
+4. Create the Fabric dbt Job (repo `rusloc/APP`, branch `develop`, project dir = repo root, `--selector scenario_a1`); correct the portal labels in the runbook afterwards
+5. Connect Fabric DEV to `/fabric/workspaces/data-platform`; commit the dbt Job item definition back to Git
+6. Load batch 2, re-run — the two `warn` uniqueness tests should fire and the build should still pass
+7. Scenario A2 (`dim_product`, table + `NOT ENFORCED` PK post-hook)
+8. Choose the lifecycle option and promote it to an ADR
+9. CI workflow in `.github/workflows/` (dbt deps → parse → compile)
 
 ## Parked
 

@@ -17,6 +17,16 @@ The guide's own canonical example (§4.1, §49). Free to change until a Fabric w
 ### 2026-08-22 — The skill's dbt scaffold cannot be run as-is
 `scaffold_project.py` emits layer-first models, a `models/utilities/` folder, flat `macros/`/`tests/`, `int_<entity>_<verb>` naming, and no `selectors.yml` — seven conflicts with guide §2/§8/§9/§10/§13. Scaffolding is now scaffold-then-restructure, or hand-built per `models/README.md`.
 
+### 2026-08-22 — No PK/FK on the raw landing tables, not even `NOT ENFORCED`
+Verified against the data, not assumed: `raw.orders` contains a duplicate `order_id=1157` in batch 2, and 20 of 61 batch-2 events re-use batch-1 ids. Fabric's optimizer **trusts** `NOT ENFORCED` constraints and can simplify joins on the strength of them, so declaring one the data violates can produce silently wrong query results — worse than no constraint. Keys belong on the modelled dim/fact tables, added in a `post_hook` *after* dbt tests have proven uniqueness.
+→ `sql/migrations/001_init_raw_scenarios.sql` section 3
+
+### 2026-08-22 — Staging uniqueness tests on `orders` and `events` are `severity: warn`
+Staging is 1:1 with the extract, so it carries the deliberate duplicates. Those tests exist to report that the delta arrived, not to break the build. They become error-severity on the deduplicated `fct_orders` in scenario A3. Prove uniqueness, then enforce it — the same ordering as the constraint decision above.
+
+### 2026-08-22 — The `shop` domain publishes everything to one schema, `pub`
+Layer separation is by model prefix (`stg_`/`int_`/`dim_`/`fct_`), not by schema. `macros/utilities/generate_schema_name.sql` with `use_flat_schemas: true` makes `+schema: pub` resolve verbatim, so the Fabric dbt Job cannot land models elsewhere depending on what schema its own connection defaults to.
+
 ### 2026-08-22 — DEV/TEST/PROD lifecycle left open, deliberately
 Guide §34 requires choosing one lifecycle and documenting it. Both options are written up in `docs/architecture/environment-strategy.md` with a recommendation (Git-connected DEV + deployment pipelines to TEST/PROD), but the choice is the USER's and is recorded as pending rather than assumed.
 
@@ -56,9 +66,14 @@ The `dim_`/`fct_` models here are consumed by the Power BI semantic models in `r
 | Feature | State | Notes |
 |---|---|---|
 | Repo initialization (CLAUDE.md, agents, logs, docs, gitignore) | `implemented` | 2026-08-22 |
-| dbt project scaffold | `planned` | blocked on Fabric connection details |
-| First source system documented in `context/datasources/sql/` | `planned` | grain must be verified by profiling query, not assumed |
-| First `stg_` model | `planned` | after scaffold |
-| First `dim_` model | `planned` | after staging |
-| GitHub Actions CI (slim build vs dev/CI warehouse) | `planned` | template exists in the skill's `assets/.github/workflows/` |
+| Monorepo layout aligned to fabric-git-setup guide v2 | `implemented` | 2026-08-22, ADR-002; committed in 4 commits, `develop` created |
+| Raw landing zone DDL — 6 tables in `raw` | `implemented` | 2026-08-22; USER ran it against `DWH` |
+| Scenario A1 — 6 staging views + tests, `raw` → `pub` | `implemented` | 2026-08-22; **structurally validated only, dbt not installed locally** |
+| Scenario A2 — `dim_product`, table + `NOT ENFORCED` PK post-hook | `planned` | first scenario that materialises a table |
+| Fabric DEV workspace Git connection | `planned` | `/fabric/workspaces/data-platform` on `develop` |
+| Fabric dbt Job running `--selector scenario_a1` | `planned` | repo root as project dir; portal labels unverified |
+| First source system documented in `docs/data-contracts/` | `planned` | grain must be verified by profiling query, not assumed |
+| GitHub Actions CI (`dbt deps` → `parse` → `compile`) | `planned` | template in the skill's `assets/.github/workflows/` |
+| Client-agnostic template extraction | `planned` | README has the keep/change list |
+| `CLAUDE.md` + `.claude/agents/*` realigned to v2 layout | `planned` | 6 known drifts on the board |
 | North Star goals locked | `planned` | placeholder block in CLAUDE.md |

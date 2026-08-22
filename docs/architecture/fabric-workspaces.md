@@ -7,8 +7,10 @@
 
 ## Status
 
-🔴 **Not yet filled in.** Every `TODO` blocks something: `dbt debug` cannot connect,
-and no Fabric workspace can be Git-connected. See `.log/plan/board.md`.
+🟡 **Partially filled in** (2026-08-22). The scenario/CI-CD test workspace and its
+warehouse exist and are populated. Still missing: workspace GUID, SQL endpoint
+host, tenant id, service principal — `dbt debug` cannot connect without them, and
+no workspace is Git-connected yet. See `.log/plan/board.md`.
 
 ---
 
@@ -19,7 +21,7 @@ combination, and Fabric sees only that folder (guide §1.1, §4).
 
 | Workspace key | Fabric workspace | Repository | Branch | Git folder | Status |
 |---|---|---|---|---|---|
-| `data-platform` | `TODO` (DEV) | `rusloc/APP` | `develop` | `/fabric/workspaces/data-platform` | not connected |
+| `data-platform` | `NEW_APP_CI_CD_FLOW_TEST` (DEV) | `rusloc/APP` | `develop` | `/fabric/workspaces/data-platform` | **not connected** |
 | `data-platform` | `TODO` (PROD) | `rusloc/APP` | `main` | `/fabric/workspaces/data-platform` | pending [environment-strategy.md](environment-strategy.md) |
 
 The PROD row applies only under Option B (Git-connected PROD). Under Option A —
@@ -39,7 +41,7 @@ that path, bootstrap items in Fabric, sync, pull, and add a row here.
 
 | Field | Value |
 |---|---|
-| Workspace name (DEV) | `TODO` |
+| Workspace name (DEV) | `NEW_APP_CI_CD_FLOW_TEST` |
 | Workspace GUID (DEV) | `TODO` → `FABRIC_WORKSPACE_ID` |
 | Workspace name (PROD) | `TODO` |
 | Workspace GUID (PROD) | `TODO` |
@@ -55,9 +57,21 @@ endpoint is read-only — transformations cannot write there.
 
 | Env | Warehouse name | SQL endpoint host | dbt target | Schema strategy |
 |---|---|---|---|---|
-| dev | `TODO` → `FABRIC_WAREHOUSE_DEV` | `TODO` → `FABRIC_SQL_HOST` | `dev` | `dev_<username>_<custom>` |
+| dev | **`DWH`** → `FABRIC_WAREHOUSE_DEV` | `TODO` → `FABRIC_SQL_HOST` | `dev` | flat — see below |
 | ci | `TODO` | `TODO` | `ci` | `ci_<run_id>_<custom>` |
 | prod | `TODO` → `FABRIC_WAREHOUSE_PROD` | `TODO` | `prod` | bare custom schema |
+
+### Schemas in `DWH`
+
+| Schema | Contents | Owner |
+|---|---|---|
+| `raw` | 6 landing tables, populated from the scenario kit's batch CSVs | `sql/migrations/001_init_raw_scenarios.sql` |
+| `pub` | published models — the `shop` domain's target | dbt |
+
+While the scenario kit is running, `use_flat_schemas: true` makes `+schema: pub`
+resolve verbatim rather than being prefixed per developer. That is deliberate for
+a single-developer flow test; set the var to `false` to restore per-developer
+isolation once more than one person builds against `DWH`.
 
 SQL endpoint hosts take the form `<guid>.datawarehouse.fabric.microsoft.com`.
 
