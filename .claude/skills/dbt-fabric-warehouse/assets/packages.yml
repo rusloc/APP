@@ -1,0 +1,4 @@
+packages:
+  # T-SQL port of the most-used dbt_utils macros. dbt_utils itself is NOT supported on Fabric.
+  - package: dbt-msft/tsql_utils
+    version: [">=0.11.0", "<1.0.0"]

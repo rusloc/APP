@@ -1,0 +1,25 @@
+version: 2
+
+models:
+  - name: dim_customer
+    description: Customer dimension (type 1) with an unknown member (-1).
+    config:
+      contract: {enforced: true}
+    columns:
+      - name: customer_key
+        description: MD5 surrogate key of customer_id.
+        data_type: char(32)
+        tests: [unique, not_null]
+      - name: customer_id
+        data_type: bigint
+        tests: [not_null]
+      - name: customer_name
+        data_type: varchar(100)
+      - name: customer_segment
+        data_type: varchar(50)
+      - name: customer_since_date
+        data_type: date
+      - name: dbt_loaded_at
+        data_type: datetime2(6)
+      - name: dbt_invocation_id
+        data_type: varchar(36)

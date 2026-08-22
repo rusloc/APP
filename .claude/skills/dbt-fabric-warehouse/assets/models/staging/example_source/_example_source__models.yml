@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: stg_example_source__customer
+    description: One row per customer from the example source. Types cast, text trimmed and lower-cased.
+    columns:
+      - name: customer_id
+        description: Natural key from the source system.
+        tests: [unique, not_null]
+      - name: customer_segment
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['retail', 'wholesale', 'online']

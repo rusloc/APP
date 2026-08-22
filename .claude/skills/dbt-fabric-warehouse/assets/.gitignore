@@ -1,0 +1,24 @@
+# dbt
+target/
+dbt_packages/
+logs/
+prod-artifacts/
+profiles.yml
+!profiles.yml.example
+package-lock.yml
+
+# env / secrets
+.env
+.env.*
+!.env.example
+*.pem
+
+# python
+.venv/
+__pycache__/
+*.pyc
+
+# editors / OS
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,11 @@
+{
+  "recommendations": [
+    "ms-python.python",
+    "innoverio.vscode-dbt-power-user",
+    "dorzey.vscode-sqlfluff",
+    "samuelcolvin.jinjahtml",
+    "redhat.vscode-yaml",
+    "eamodio.gitlens",
+    "ms-mssql.mssql"
+  ]
+}

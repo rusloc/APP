@@ -1,0 +1,116 @@
+name: dbt
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["models/**", "macros/**", "snapshots/**", "seeds/**", "tests/**", "dbt_project.yml", "packages.yml", "requirements.txt"]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 4 * * *"        # daily prod build 04:00 UTC; remove if orchestrated from Fabric
+  workflow_dispatch:
+    inputs:
+      full_refresh:
+        description: "Run prod build with --full-refresh"
+        type: boolean
+        default: false
+
+env:
+  PYTHON_VERSION: "3.12"
+  DBT_PROFILES_DIR: ${{ github.workspace }}
+  FABRIC_SQL_HOST: ${{ vars.FABRIC_SQL_HOST }}
+  FABRIC_WAREHOUSE_CI: ${{ vars.FABRIC_WAREHOUSE_CI }}
+  FABRIC_WAREHOUSE_PROD: ${{ vars.FABRIC_WAREHOUSE_PROD }}
+  AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+  AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+  AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+
+jobs:
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: Lint SQL (jinja templater – no warehouse needed)
+        run: sqlfluff lint models/ --templater jinja
+      - name: YAML / hygiene hooks
+        run: pre-commit run --all-files --hook-stage manual trailing-whitespace end-of-file-fixer check-yaml detect-private-key || true
+
+  slim-ci:
+    if: github.event_name == 'pull_request'
+    needs: lint
+    runs-on: ubuntu-latest
+    environment: ci
+    concurrency: { group: dbt-ci-${{ github.head_ref }}, cancel-in-progress: true }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip }
+      - run: pip install -r requirements.txt
+      # If pinned to an old dbt-fabric that still needs pyodbc, uncomment:
+      # - run: |
+      #     curl -sSL https://packages.microsoft.com/keys/microsoft.asc | sudo apt-key add -
+      #     curl -sSL https://packages.microsoft.com/config/ubuntu/22.04/prod.list | sudo tee /etc/apt/sources.list.d/mssql-release.list
+      #     sudo apt-get update && sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18 unixodbc-dev
+      - name: profiles.yml from template
+        run: cp profiles.yml.example profiles.yml
+      - run: dbt deps
+      - name: Download latest prod manifest (for state:modified)
+        uses: dawidd6/action-download-artifact@v6
+        continue-on-error: true
+        with:
+          workflow: dbt-ci.yml
+          branch: main
+          name: prod-manifest
+          path: prod-state
+      - name: Slim build
+        run: |
+          if [ -f prod-state/manifest.json ]; then
+            dbt build --target ci -s state:modified+ --defer --state prod-state --fail-fast
+          else
+            echo "No prod manifest found – full build"
+            dbt build --target ci --fail-fast
+          fi
+      - name: Drop CI schemas
+        if: always()
+        run: dbt run-operation drop_ci_schemas --target ci
+
+  deploy-prod:
+    if: github.event_name != 'pull_request'
+    needs: lint
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: { group: dbt-prod, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: cp profiles.yml.example profiles.yml
+      - run: dbt deps
+      - run: dbt debug --target prod
+      - run: dbt snapshot --target prod
+      - name: Build
+        run: |
+          FR=""
+          if [ "${{ github.event.inputs.full_refresh }}" = "true" ]; then FR="--full-refresh"; fi
+          dbt build --target prod $FR
+      - run: dbt source freshness --target prod
+        continue-on-error: true
+      - run: dbt docs generate --target prod
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prod-manifest
+          path: target/manifest.json
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dbt-docs
+          path: |
+            target/index.html
+            target/catalog.json
+            target/manifest.json
+          retention-days: 30

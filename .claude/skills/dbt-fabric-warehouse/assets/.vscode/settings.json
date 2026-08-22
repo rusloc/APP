@@ -1,0 +1,35 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
+  "python.terminal.activateEnvironment": true,
+  "files.associations": {
+    "*.sql": "jinja-sql",
+    "*.yml": "yaml"
+  },
+  "files.eol": "\n",
+  "editor.rulers": [120],
+  "editor.formatOnSave": false,
+  "[jinja-sql]": { "editor.tabSize": 4, "editor.insertSpaces": true },
+  "[yaml]": { "editor.tabSize": 2 },
+
+  "sqlfluff.dialect": "tsql",
+  "sqlfluff.config": "${workspaceFolder}/.sqlfluff",
+  "sqlfluff.executablePath": "${workspaceFolder}/.venv/Scripts/sqlfluff.exe",
+  "sqlfluff.linter.run": "onSave",
+  "sqlfluff.format.enabled": true,
+
+  "dbt.dbtPythonPathOverride": "${workspaceFolder}/.venv/Scripts/python.exe",
+  "dbt.profilesDirOverride": "",
+  "dbt.queryLimit": 500,
+
+  "yaml.schemas": {
+    "https://raw.githubusercontent.com/dbt-labs/dbt-jsonschema/main/schemas/latest/dbt_yml_files-latest.json": ["/**/_*__*.yml", "/models/**/*.yml", "/snapshots/**/*.yml"],
+    "https://raw.githubusercontent.com/dbt-labs/dbt-jsonschema/main/schemas/latest/dbt_project-latest.json": ["dbt_project.yml"]
+  },
+
+  "terminal.integrated.env.windows": {
+    "DBT_PROFILES_DIR": "${userHome}\\.dbt"
+  },
+
+  "search.exclude": { "**/target": true, "**/dbt_packages": true, "**/logs": true },
+  "files.watcherExclude": { "**/target/**": true, "**/dbt_packages/**": true }
+}
