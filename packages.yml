@@ -2,7 +2,7 @@ packages:
   # T-SQL port of the most-used dbt_utils macros.
   # dbt_utils itself is NOT supported on Fabric Warehouse — do not add it.
   - package: dbt-msft/tsql_utils
-    version: [">=0.11.0", "<1.0.0"]
+    version: 1.2.0
 
 # `dbt deps` generates package-lock.yml. Commit it (guide §13) and update
 # package versions deliberately — never as a drive-by bulk upgrade.
