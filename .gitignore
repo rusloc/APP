@@ -38,17 +38,51 @@ temp/
 .DS_Store
 Thumbs.db
 
-# ── VS Code — keep shared settings only ────────────────────────────────────────
-.vscode/*
-!.vscode/extensions.json
-!.vscode/settings.shared.json
-
 # ── AI assistant tooling ───────────────────────────────────────────────────────
 CLAUDE.md
 .claude/
 
 # ── local ──────────────────────────────────────────────────────────────────────
 __backup__/
+
+# ── Dev-process backbone — local only (ADR-004) ────────────────────────────────
+#
+# The remote carries Fabric-consumable artifacts ONLY: the dbt project (which the
+# Fabric dbt Job pulls from the repo root), the Fabric Git root, the ADR ledger,
+# and the landing-zone DDL. Everything listed below is real work that stays on the
+# developer's machine and is deliberately not published.
+#
+# These paths are EXPLICIT, not wildcarded. A broad rule here is exactly how a
+# required Fabric item file under fabric/ gets silently hidden — see the note at
+# the foot of this file and guide §38.
+
+# session journal — coms / daily / plan / weekly
+.log/
+
+# curriculum and vendored research
+scenarios.md
+fabric-git-setup-ai-guide.md
+
+# documentation — the ADR ledger is published, everything else is local
+docs/*
+!docs/adr/
+
+# boundary READMEs — only the root README.md is published
+models/README.md
+models/shop/README.md
+fabric/README.md
+
+# developer SQL — only the landing-zone migration is published
+sql/*
+!sql/migrations/
+sql/migrations/*
+!sql/migrations/*.sql
+
+# automation scaffolding, connection templates, editor and CI config
+scripts/
+config/
+.github/
+.vscode/
 
 # NOTE: no bare `*.log` rule. Git's `*` matches the empty string, so `*.log`
 # would also match the tracked `.log/` journal directory. `logs/` above already

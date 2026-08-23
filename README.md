@@ -1,11 +1,12 @@
 # APP — ISS-GF Fabric Data Platform
 
-A **monorepo** for a Microsoft Fabric data platform: a dbt project, Fabric workspace
-item definitions, developer SQL, automation, and documentation in one repository
-with explicit source-of-truth boundaries.
+The dbt project and Fabric workspace item definitions for the ISS-GF data platform
+on Microsoft Fabric.
 
-Architecture contract: [`fabric-git-setup-ai-guide.md`](fabric-git-setup-ai-guide.md).
-It governs layout and is authoritative over any other document here.
+**This repository publishes what Fabric consumes, and nothing else.** The session
+journal, runbooks, architecture notes, developer scripts and curriculum that this
+work runs on are kept on the developer's machine by design — see
+[ADR-004](docs/adr/ADR-004-published-surface.md).
 
 ## Two Git mechanisms
 
@@ -20,11 +21,13 @@ most common way this layout gets broken.
 
 A Fabric workspace connects to **one** repository + branch + Git folder, and sees
 only that folder. That is why the Fabric root is `fabric/workspaces/<key>/` and not
-the repository root — the root also holds the dbt project, `sql/`, `scripts/` and
-`docs/`, none of which Fabric should see.
+the repository root — the root also holds the dbt project, which the workspace must
+not try to sync.
 
-**A file being in Git does not mean Fabric executes it.** `sql/`, `scripts/` and
-`docs/` have no deployment route by design.
+**The repository root IS the dbt project root.** That is deliberate: a
+GitHub-connected Fabric dbt Job pulls the project from the root. Moving
+`dbt_project.yml` into a subfolder breaks the job. See
+[ADR-002](docs/adr/ADR-002-monorepo-layout.md).
 
 ## Layout
 
@@ -36,41 +39,23 @@ the repository root — the root also holds the dbt project, `sql/`, `scripts/` 
 │
 ├── fabric/workspaces/<key>/   ← Fabric Git root — generated, do not reorganize
 │
-├── sql/{investigations,reconciliation,administration,migrations,scratch}
-│                              ← developer SQL, NOT deployed
-├── scripts/{python,powershell,fabric-api,github}
-│
-├── docs/
-│   ├── architecture/          ← DESIGN, fabric-workspaces, environment-strategy
-│   ├── domains/               ← business meaning per domain
-│   ├── data-contracts/        ← source table grain, keys, join paths
-│   ├── runbooks/
-│   └── adr/                   ← settled decisions
-│
-├── config/examples/
-├── .github/{workflows,CODEOWNERS,pull_request_template.md}
-├── .vscode/{extensions.json,settings.shared.json}
-│
-├── .claude/                   ← AI agents, skills, permissions
-├── .log/                      ← session journal (coms/daily/plan/weekly)
-└── CLAUDE.md
+├── sql/migrations/            ← landing-zone DDL, run by hand, NOT deployed
+└── docs/adr/                  ← settled decisions
 ```
 
-Folders exist only when they have a real use. Add them as work arrives.
+**A file being in Git does not mean Fabric executes it.** `sql/` has no deployment
+route; the migration there is run by hand against the warehouse.
 
-## Where does this file go?
+## What is here
 
-| It is… | It goes to |
-|---|---|
-| a dbt model / macro / test / seed / snapshot | the dbt project at the root |
-| a Fabric-generated item definition | `fabric/workspaces/<key>/` |
-| canonical warehouse DDL — control tables, procedures, permanent views | the `.Warehouse` database project |
-| ad-hoc / reconciliation / admin SQL | `sql/` |
-| reusable Python or PowerShell | `scripts/` |
-| documentation | `docs/` |
-| generated / local / secret | nowhere — `.gitignore` it |
-
-Each folder's `README.md` carries the detail.
+- **`models/shop/staging/`** — scenario A1: six staging views, `raw` → `pub`, with
+  tests. Executed against the `DWH` warehouse by the Fabric dbt Job.
+- **`sql/migrations/001_init_raw_scenarios.sql`** — creates and documents the six
+  `raw` landing tables. Deliberately declares **no PK/FK, not even `NOT ENFORCED`**;
+  the reason is in the file's section 3 and it matters.
+- **`macros/utilities/generate_schema_name.sql`** — with `use_flat_schemas: true`,
+  makes `+schema: pub` resolve verbatim, so the dbt Job cannot land models in
+  whatever schema its connection happens to default to.
 
 ## Branches
 
@@ -78,54 +63,33 @@ Each folder's `README.md` carries the detail.
 feature/<description> → PR → dev → Fabric DEV → PR → main → TEST/PROD
 ```
 
-`dev` is what the Fabric DEV workspace and the Fabric dbt Job sync with — load-bearing,
-not a style preference. No substantial development on `main`.
-`develop` was retired on 2026-08-23 ([ADR-003](docs/adr/ADR-003-branch-strategy.md)).
-See [`docs/architecture/environment-strategy.md`](docs/architecture/environment-strategy.md).
-
-## Getting started
-
-**Current state: greenfield.** No Fabric items, no dbt models yet.
-
-1. Fill in [`docs/architecture/fabric-workspaces.md`](docs/architecture/fabric-workspaces.md) —
-   workspace GUID, SQL endpoint host, warehouse names, tenant. Everything is blocked on this.
-2. Set up dbt locally — [`docs/runbooks/dbt-local-setup.md`](docs/runbooks/dbt-local-setup.md).
-3. Connect the Fabric DEV workspace to `/fabric/workspaces/data-platform` on `dev`.
-4. Create Fabric items **in Fabric first**, then sync to Git and pull. Do not
-   hand-author item definitions.
-5. Add a dbt domain — [`models/README.md`](models/README.md).
+`dev` is what the Fabric DEV workspace and the Fabric dbt Job sync with —
+load-bearing, not a style preference. No substantial development on `main`.
+`develop` was retired on 2026-08-23
+([ADR-003](docs/adr/ADR-003-branch-strategy.md)).
 
 ## Two things to know before writing SQL
 
 - **Fabric Warehouse is not SQL Server.** No `ephemeral`, no `LIMIT`, no `nvarchar`,
   no indexes, no enforced constraints, and a **case-sensitive** collation where
-  `'abc' = 'ABC'` is false. Full rules in `.claude/skills/dbt-fabric-warehouse/`.
+  `'abc' = 'ABC'` is false.
 - **dbt tests are the only integrity layer.** Fabric accepts duplicate keys and
   orphan facts without complaint. Every dim and fact gets `unique` + `not_null`.
+  `+persist_docs` is banned project-wide — dbt-fabric does not implement
+  `alter_relation_comment`, and enabling it is a hard error, not a silent no-op.
 
-## Reusing this as a template
+## Decisions
 
-The layout is client-agnostic. To scaffold a new Fabric client:
-
-**Keep as-is:** `fabric/`, the dbt skeleton, `sql/`, `scripts/`, `docs/` structure,
-`config/`, `.github/`, `.vscode/`, `.gitignore`, `.gitattributes`, and the guide.
-
-**Change:**
-1. `dbt_project.yml` — `name:` and `profile:` (currently `iss_dwh`)
-2. `fabric/workspaces/<key>/` — the workspace key, then `fabric/README.md`
-3. `docs/architecture/fabric-workspaces.md` — reset every value to `TODO`
-4. `.github/CODEOWNERS` — real teams
-5. This README and `CLAUDE.md` — client identity
-6. Clear `docs/adr/` of client-specific decisions; keep ADR-002 (layout)
-
-**Optional:** `.claude/` (AI agents, skills, permissions) and `.log/` (session
-journal) are working conventions, not part of the Fabric contract. Drop them if the
-next project does not use them.
+| ADR | |
+|---|---|
+| [ADR-001](docs/adr/ADR-001-dbt-project-in-app-repo.md) | dbt project lives in this repo — partially superseded by ADR-002 |
+| [ADR-002](docs/adr/ADR-002-monorepo-layout.md) | monorepo layout; repo root is the dbt project root; domain-first models |
+| [ADR-003](docs/adr/ADR-003-branch-strategy.md) | `dev` is the Fabric DEV branch; `develop` retired |
+| [ADR-004](docs/adr/ADR-004-published-surface.md) | the remote publishes Fabric-consumable artifacts only |
 
 ## Related repos
 
-| Repo | Path | What |
-|---|---|---|
-| `rusloc/ISS_PBI` | `d:\__ISS__\__REPORTS` | Power BI report stack — consumes the marts built here |
-| `rusloc/EMAILER` | `d:\__ISS__\__EMAILER` | Fabric notebook mailer |
-| `rusloc/ISS_DBT` | `d:\__ISS__\__DBT__` | Empty, unused — superseded by [ADR-001](docs/adr/ADR-001-dbt-project-in-app-repo.md) |
+| Repo | What |
+|---|---|
+| `rusloc/ISS_PBI` | Power BI report stack — consumes the marts built here |
+| `rusloc/EMAILER` | Fabric notebook mailer |
