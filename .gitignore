@@ -62,6 +62,7 @@ __backup__/
 # curriculum and vendored research
 scenarios.md
 fabric-git-setup-ai-guide.md
+PART-A-NANO-GUIDE.html
 
 # documentation — the ADR ledger is published, everything else is local
 docs/*

@@ -12,10 +12,29 @@ sources:
     # warehouse the active target points at (DWH here). Hardcoding it would break
     # the moment this project runs against a different warehouse.
 
+    # ── Scenario B9 — source freshness ────────────────────────────────────────
+    #
+    # `dbt source freshness` compares max(loaded_at_field) against the clock and
+    # warns / errors past these thresholds. It is a SEPARATE COMMAND: `dbt build`,
+    # `dbt run` and `dbt test` never invoke it. Nothing declared here can affect
+    # the scenario_a1 job - verified before adding it.
+    #
+    # KNOWN AND INTENDED: this is a frozen extract. Batch 1's newest row is
+    # 2026-03-02T04:00, so `dbt source freshness` errors permanently from
+    # 2026-03-04 onward. That is B9's actual lesson - freshness is a production
+    # signal about a live feed, and a static fixture cannot satisfy it. The
+    # thresholds are kept honest rather than inflated to fake a pass; set
+    # `freshness: null` on a table to opt it out.
+    loaded_at_field: updated_at        # default; overridden per table below
+    freshness:
+      warn_after: {count: 24, period: hour}
+      error_after: {count: 48, period: hour}
+
     tables:
 
       - name: customers
         description: Full extract, mutable. 40 rows per batch.
+        loaded_at_field: modified_at     # B9: this table has no updated_at
         columns:
           - name: customer_id
             description: Natural key. Batch 2 hard-deletes id 40 and adds id 41.
@@ -28,6 +47,7 @@ sources:
 
       - name: products
         description: Full extract, mutable. 15 rows per batch.
+        loaded_at_field: modified_at     # B9
         columns:
           - name: product_id
             description: Natural key. Batch 2 discontinues 105 and raises 110's price 10%.
@@ -61,6 +81,7 @@ sources:
         description: >
           Append-only stream. 364 rows batch 1, 61 batch 2.
           20 of the batch-2 rows RE-SEND batch-1 event_ids by design.
+        loaded_at_field: event_at        # B9: append-only stream, event time IS load time
         columns:
           - name: event_id
             description: NOT unique across batches - see table description.
@@ -71,6 +92,13 @@ sources:
         description: >
           Daily rates. 84 rows batch 1, 12 batch 2. Batch 2 RESTATES
           2026-02-26..28 with different values and adds 2026-03-01.
+        # B9: opted OUT deliberately. The only date column is `rate_date`, which
+        # is the business date the rate APPLIES TO - not when the row landed. A
+        # restated 2026-02-26 row arriving today would still read as three months
+        # stale. Freshness needs a load timestamp; this table has none, so the
+        # honest answer is to declare no freshness rather than a misleading one.
+        freshness: null
+        loaded_at_field: null
         columns:
           - name: rate_date
             description: Composite key part 1.

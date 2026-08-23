@@ -66,6 +66,20 @@ models:
           - unique:
               severity: warn
           - not_null
+      - name: customer_id
+        description: FK to stg_shop__customers.
+        tests:
+          - not_null
+          # B10. WARN, not ERROR, and deliberately so: batch 2 HARD-DELETES
+          # customer 40. Any order still referencing it becomes an orphan the
+          # moment that batch lands, and this test is how you find out. Failing
+          # the build on it would break scenario_a1 for a data condition the
+          # curriculum creates on purpose. It hardens to error-severity on
+          # dim_customer (A11), which keeps deleted members.
+          - relationships:
+              to: ref('stg_shop__customers')
+              field: customer_id
+              severity: warn
       - name: order_status
         tests:
           - accepted_values:
@@ -88,13 +102,39 @@ models:
       One row per order line. Composite grain (order_id, line_no) - uniqueness is
       checked by a singular test, since the built-in unique test is single-column
       and dbt_utils is unavailable on Fabric. Scenario A1.
+    tests:
+      # B10. Same check as tests/singular/assert_stg_shop__order_lines_unique_key.sql,
+      # expressed as a reusable generic test instead of a one-off query. The
+      # singular test is left in place until this one has been proven against the
+      # warehouse; they are redundant, and the singular one should be the casualty.
+      - unique_combination:
+          combination_of_columns: [order_id, line_no]
     columns:
       - name: order_id
+        description: FK to stg_shop__orders, and part 1 of the composite key.
         tests:
           - not_null
+          # B10. WARN for consistency with the orders relationship above - the
+          # order/line extracts arrive as separate incremental batches, so a line
+          # can legitimately precede its order for one load.
+          - relationships:
+              to: ref('stg_shop__orders')
+              field: order_id
+              severity: warn
       - name: line_no
         tests:
           - not_null
+      - name: product_id
+        description: FK to stg_shop__products.
+        tests:
+          - not_null
+          # B10. WARN. Batch 2 discontinues product 105 but does not delete it,
+          # so this is expected to pass; it is set to warn only so that a future
+          # product deletion reports rather than breaking scenario_a1.
+          - relationships:
+              to: ref('stg_shop__products')
+              field: product_id
+              severity: warn
       - name: quantity
         tests:
           - not_null
@@ -126,6 +166,14 @@ models:
     description: >
       One row per (rate_date, currency). Batch 2 restates three February dates
       with new values for existing keys. Scenario A1.
+    tests:
+      # B10. Restatement REPLACES a row's value for an existing key, so the pair
+      # must stay unique across batches - unlike orders and events, this one is
+      # expected to pass and is left at error severity on purpose.
+      # Duplicates tests/singular/assert_stg_shop__fx_rates_unique_key.sql; see
+      # the note on stg_shop__order_lines.
+      - unique_combination:
+          combination_of_columns: [rate_date, currency]
     columns:
       - name: rate_date
         tests:
