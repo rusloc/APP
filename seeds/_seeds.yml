@@ -28,6 +28,10 @@ seeds:
       iso2 does not silently drop the five lowercase rows under Fabric's
       case-sensitive collation.
     config:
+      # Same reason as the snapshots: fct_orders has a relationships test
+      # against ref('order_status'), and an untagged seed is excluded from
+      # `--selector shop` while the test that depends on it still runs.
+      tags: ["domain:shop", "layer:seeds"]
       column_types:
         iso2: char(2)
         country_name: varchar(100)
@@ -44,6 +48,7 @@ seeds:
       not present in batch 1 - a status progression in a later batch must not
       fail a relationship test against this table.
     config:
+      tags: ["domain:shop", "layer:seeds"]
       column_types:
         status_code: varchar(20)
         status_name: varchar(50)

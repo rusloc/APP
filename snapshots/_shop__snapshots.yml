@@ -32,6 +32,13 @@ snapshots:
     relation: ref('stg_shop__customers')
     config:
       schema: snapshots
+      # REQUIRED, not decoration. selectors.yml selects by tag, and an untagged
+      # snapshot is invisible to `--selector shop` while dim_customer - which
+      # IS tagged - still gets built. dbt does not catch that: a ref() to an
+      # unselected node compiles to a perfectly valid name and only fails at
+      # execution with "Invalid object name". Exactly that happened on
+      # 2026-08-23.
+      tags: ["domain:shop", "layer:snapshots"]
       unique_key: customer_id
       strategy: timestamp
       updated_at: modified_at
@@ -56,6 +63,7 @@ snapshots:
     relation: ref('stg_shop__customers')
     config:
       schema: snapshots
+      tags: ["domain:shop", "layer:snapshots"]
       unique_key: customer_id
       strategy: check
       check_cols: [segment, credit_limit]

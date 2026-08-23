@@ -93,6 +93,17 @@ models:
         +materialized: table
         +tags: ["layer:marts"]
 
+# Snapshots and seeds are tagged PER NODE, in snapshots/_shop__snapshots.yml and
+# seeds/_seeds.yml, not here - a `+tags` at this level would stamp domain:shop
+# onto every future domain's snapshots and seeds too.
+#
+# They MUST carry a domain tag. selectors.yml selects by tag; an untagged
+# snapshot or seed is silently excluded from `--selector shop` while the models
+# and tests that depend on it are still selected and run. The failure is
+# "Invalid object name" at execution, not a selection warning.
+#
+# Tags are not enough on their own: `dbt run` does not execute snapshots or
+# seeds at all, regardless of tags. The Fabric dbt Job must use `build`.
 snapshots:
   iss_dwh:
     +schema: snapshots
