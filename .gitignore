@@ -68,6 +68,17 @@ PART-A-NANO-GUIDE.html
 docs/*
 !docs/adr/
 
+# The plain-language rewrite of scenarios.md. Already covered by `docs/*` above,
+# and listed anyway on purpose: without this line these files stay private by
+# ACCIDENT, and a later `!docs/<something>` negation or a reshuffle of docs/
+# would publish them silently. Curriculum is local by intent, so the intent is
+# written down.
+#
+# It sits BELOW `docs/*` deliberately. Git applies the LAST matching rule, so an
+# identical line placed above would be shadowed and could not override a
+# negation - which is exactly the case it exists to guard against.
+docs/learn/
+
 # boundary READMEs — only the root README.md is published
 models/README.md
 models/shop/README.md
