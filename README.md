@@ -75,11 +75,12 @@ Each folder's `README.md` carries the detail.
 ## Branches
 
 ```
-feature/<description> → PR → develop → Fabric DEV → PR → main → TEST/PROD
+feature/<description> → PR → dev → Fabric DEV → PR → main → TEST/PROD
 ```
 
-`develop` is what the Fabric DEV workspace syncs with — load-bearing, not a style
-preference. No substantial development on `main`.
+`dev` is what the Fabric DEV workspace and the Fabric dbt Job sync with — load-bearing,
+not a style preference. No substantial development on `main`.
+`develop` was retired on 2026-08-23 ([ADR-003](docs/adr/ADR-003-branch-strategy.md)).
 See [`docs/architecture/environment-strategy.md`](docs/architecture/environment-strategy.md).
 
 ## Getting started
@@ -89,7 +90,7 @@ See [`docs/architecture/environment-strategy.md`](docs/architecture/environment-
 1. Fill in [`docs/architecture/fabric-workspaces.md`](docs/architecture/fabric-workspaces.md) —
    workspace GUID, SQL endpoint host, warehouse names, tenant. Everything is blocked on this.
 2. Set up dbt locally — [`docs/runbooks/dbt-local-setup.md`](docs/runbooks/dbt-local-setup.md).
-3. Connect the Fabric DEV workspace to `/fabric/workspaces/data-platform` on `develop`.
+3. Connect the Fabric DEV workspace to `/fabric/workspaces/data-platform` on `dev`.
 4. Create Fabric items **in Fabric first**, then sync to Git and pull. Do not
    hand-author item definitions.
 5. Add a dbt domain — [`models/README.md`](models/README.md).

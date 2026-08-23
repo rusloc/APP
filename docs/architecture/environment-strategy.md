@@ -9,12 +9,17 @@
 ```
 feature/<short-description>
       ↓  Pull Request
-   develop          ← Fabric DEV workspace syncs here
+     dev            ← Fabric DEV workspace + Fabric dbt Job sync here
       ↓  Pull Request / release
     main            ← promotion source
 ```
 
 No substantial development happens directly on `main` (guide §33).
+
+The branch is **`dev`**, not `develop` — see
+[`../adr/ADR-003-branch-strategy.md`](../adr/ADR-003-branch-strategy.md). `develop`
+was retired on 2026-08-23; it was a strict ancestor of `dev`, so nothing was lost.
+The guide's examples still say `develop`; read that as the generic placeholder it is.
 
 Branch names: `feature/add-shipment-commission`, `fix/invoice-allocation`,
 `chore/upgrade-dbt-package`.
@@ -24,7 +29,7 @@ Branch names: `feature/add-shipment-commission`, `fix/invoice-allocation`,
 ### Option A — Git-connected DEV, deployment pipelines to TEST/PROD *(recommended)*
 
 ```
-develop → Fabric DEV (Git-connected) → validation → Fabric Deployment Pipeline → TEST → PROD
+dev → Fabric DEV (Git-connected) → validation → Fabric Deployment Pipeline → TEST → PROD
 ```
 
 Git is source control and developer collaboration. The deployment pipeline is
@@ -39,8 +44,8 @@ Cost: a second mechanism to learn and configure.
 ### Option B — Git-connected DEV and PROD
 
 ```
-develop → Fabric DEV      (Git folder /fabric/workspaces/<key>)
-main    → Fabric PROD     (Git folder /fabric/workspaces/<key>)
+dev  → Fabric DEV      (Git folder /fabric/workspaces/<key>)
+main → Fabric PROD     (Git folder /fabric/workspaces/<key>)
 ```
 
 Simpler — one mechanism, and PROD state is always visible in Git.

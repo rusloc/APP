@@ -21,7 +21,7 @@ Current workspace keys:
 
 | Key | Fabric workspace | Git folder | Branch | Status |
 |---|---|---|---|---|
-| `data-platform` | `TODO — set in Fabric` | `/fabric/workspaces/data-platform` | `develop` (DEV) | not yet connected |
+| `data-platform` | `TODO — set in Fabric` | `/fabric/workspaces/data-platform` | `dev` (DEV) | not yet connected |
 
 The folder name does **not** have to match the Fabric workspace display name — it
 has to match what you type into the workspace's Git connection. Pick a stable key

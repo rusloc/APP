@@ -7,10 +7,12 @@
 
 ## Status
 
-🟡 **Partially filled in** (2026-08-22). The scenario/CI-CD test workspace and its
-warehouse exist and are populated. Still missing: workspace GUID, SQL endpoint
-host, tenant id, service principal — `dbt debug` cannot connect without them, and
-no workspace is Git-connected yet. See `.log/plan/board.md`.
+🟡 **Partially filled in** (updated 2026-08-23). The scenario/CI-CD test workspace and
+its warehouse exist and are populated. The Fabric dbt Job runs against `DWH` and the
+DEV workspace **is** Git-connected — currently to `develop`, which must move to `dev`
+per [ADR-003](../adr/ADR-003-branch-strategy.md). Still missing: SQL endpoint host,
+tenant id, service principal — `dbt debug` cannot connect without them.
+See `.log/plan/board.md`.
 
 ---
 
@@ -21,12 +23,16 @@ combination, and Fabric sees only that folder (guide §1.1, §4).
 
 | Workspace key | Fabric workspace | Repository | Branch | Git folder | Status |
 |---|---|---|---|---|---|
-| `data-platform` | `NEW_APP_CI_CD_FLOW_TEST` (DEV) | `rusloc/APP` | `develop` | `/fabric/workspaces/data-platform` | **not connected** |
+| `data-platform` | `NEW_APP_CI_CD_FLOW_TEST` (DEV) | `rusloc/APP` | `dev` *(target)* | `/fabric/workspaces/data-platform` | ⚠️ **connected, but to `develop`** — 3 items committed as `55c0bc2`; switch to `dev` per [ADR-003](../adr/ADR-003-branch-strategy.md) |
 | `data-platform` | `TODO` (PROD) | `rusloc/APP` | `main` | `/fabric/workspaces/data-platform` | pending [environment-strategy.md](environment-strategy.md) |
 
 The PROD row applies only under Option B (Git-connected PROD). Under Option A —
 the recommendation — PROD receives items through a Fabric deployment pipeline and
 is **not** Git-connected.
+
+The DEV branch is **`dev`** — [ADR-003](../adr/ADR-003-branch-strategy.md). The Fabric
+dbt Job already pulls the dbt project from `dev`; the workspace Git connection must
+name the same branch.
 
 The folder key does not have to match the workspace display name; it has to match
 what is typed into the workspace's Git connection. **Once connected, do not rename
@@ -42,7 +48,7 @@ that path, bootstrap items in Fabric, sync, pull, and add a row here.
 | Field | Value |
 |---|---|
 | Workspace name (DEV) | `NEW_APP_CI_CD_FLOW_TEST` |
-| Workspace GUID (DEV) | `TODO` → `FABRIC_WORKSPACE_ID` |
+| Workspace GUID (DEV) | `d97a25d9-c310-4386-9052-327f5ca1018d` → `FABRIC_WORKSPACE_ID` — ⚠️ **unconfirmed**: read from Fabric's own commit message on `55c0bc2` ("Committing 3 items from workspace …"), not yet checked against the portal URL |
 | Workspace name (PROD) | `TODO` |
 | Workspace GUID (PROD) | `TODO` |
 | Entra tenant ID | `TODO` → `FABRIC_TENANT_ID` |

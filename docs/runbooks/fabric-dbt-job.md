@@ -9,7 +9,7 @@ End-to-end flow: **local VS Code → GitHub → Fabric dbt Job → `DWH`**.
 | Source schema | `raw` |
 | Target schema | `pub` |
 | Repository | `rusloc/APP` |
-| Branch | `develop` |
+| Branch | `dev` |
 | dbt project dir | **repository root** |
 
 This is **mechanism 2** of the two in
@@ -51,7 +51,7 @@ git checkout -b feature/scenario-a1
 git add -A
 git commit -m "feat(shop): scenario A1 staging views raw -> pub"
 git push -u origin feature/scenario-a1
-# open a PR into develop, merge
+# open a PR into dev, merge
 ```
 
 The dbt Job pulls from a **branch**, so nothing reaches it until the merge lands.
@@ -133,7 +133,7 @@ that var is the first place to look.
 |---|---|
 | Provider | GitHub |
 | Repository | `rusloc/APP` |
-| Branch | `develop` |
+| Branch | `dev` |
 | dbt project path | repository root (`/` or blank) |
 | Authentication | PAT (or OAuth, if offered) |
 
@@ -226,7 +226,7 @@ Two different artifacts, do not confuse them:
 Never copy models into the job item's folder.
 
 **Prerequisite:** the workspace must first be Git-connected to
-`fabric/workspaces/data-platform` on `develop` — see
+`fabric/workspaces/data-platform` on `dev` — see
 [`fabric-git-integration.md`](fabric-git-integration.md). That connection does
 not exist yet.
 

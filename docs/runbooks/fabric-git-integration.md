@@ -14,7 +14,7 @@ Fabric executes it.
 |---|---|
 | Fabric workspace | `NEW_APP_CI_CD_FLOW_TEST` (DEV) |
 | Repository | `rusloc/APP` |
-| Branch | `develop` |
+| Branch | `dev` |
 | Git folder | `fabric/workspaces/data-platform` |
 | Provider | GitHub (cloud) |
 
@@ -126,8 +126,8 @@ Sign in to Fabric, open `NEW_APP_CI_CD_FLOW_TEST`, then:
 4. **Connect**, then specify:
    - *Repository URL* — `https://github.com/rusloc/APP` (pre-filled if you scoped
      the token above).
-   - *Branch* — `develop`. **One branch at a time**, permanently, for this
-     workspace.
+   - *Branch* — `dev` ([ADR-003](../adr/ADR-003-branch-strategy.md)). **One branch
+     at a time**, permanently, for this workspace.
    - *Folder* — `fabric/workspaces/data-platform`. **One folder at a time.**
 5. **Connect and sync**.
 
@@ -186,7 +186,7 @@ pins `**/.platform -text`, because a sibling repo lost a whole report to a
 
 ## 6. Update the workspace from Git
 
-When someone commits to `develop` — a merged PR, or another workspace synced to
+When someone commits to `dev` — a merged PR, or another workspace synced to
 the same branch — the workspace shows a notification.
 
 **Source control** → **Updates** → **Update all** → confirm.
@@ -200,9 +200,9 @@ schedule.
 After the first commit, locally:
 
 ```bash
-git fetch origin develop
-git log --oneline origin/develop -3          # Fabric's commit should be there
-git diff --name-status HEAD origin/develop
+git fetch origin dev
+git log --oneline origin/dev -3              # Fabric's commit should be there
+git diff --name-status HEAD origin/dev
 ```
 
 Checklist:
@@ -224,7 +224,7 @@ Checklist:
 | Auth works, but the repo is not selectable | Token is scoped to a different repository, or resource owner is your user rather than `rusloc` |
 | Fabric created a new folder in the repo | The *Folder* field was mistyped — disconnect, delete the stray folder, reconnect with the exact path |
 | Some items never appear in the Source control panel | Their type is not Git-supported. Unsupported items are ignored — not synced, not deleted, and not committable |
-| Commit succeeds, repo unchanged | You committed to a different branch than you are looking at; the workspace is pinned to `develop` |
+| Commit succeeds, repo unchanged | You committed to a different branch than you are looking at; the workspace is pinned to `dev` |
 | Item name in Git stopped matching the workspace | The directory was renamed by hand. Names sync automatically only until someone does that |
 
 ## Related
