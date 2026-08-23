@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Lakehouse",
+    "displayName": "NEXUS"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "21b3a5ed-f0a4-ae3c-4036-318c02aef04a"
+  }
+}
