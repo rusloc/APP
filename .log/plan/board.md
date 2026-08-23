@@ -6,18 +6,35 @@
 
 | Item | Blocks | Where |
 |---|---|---|
-| **Install dbt locally** (`dbt: command not found`) | running A1 at all — it is structurally validated only | `docs/runbooks/dbt-local-setup.md` |
-| Fabric workspace **GUID** (DEV) | `dbt debug`, `FABRIC_WORKSPACE_ID` | `docs/architecture/fabric-workspaces.md` |
+| **Install dbt locally** — local Python is **3.10**; `dbt-fabric` needs `>=3.11,<3.14`. Needs Python 3.12 + Azure CLI | local `dbt debug` / `compile` / `run`. A1 now runs *in Fabric*, so this no longer blocks the scenario kit | `docs/runbooks/dbt-local-setup.md` (its install line is wrong for this machine) |
+| `CLAUDE.md` / `.claude/` — ignore-only, or actually untrack? | 47 files leaving the repo, incl. the whole skill | `.gitignore` (rule added 2026-08-23; both still tracked) |
+| Fabric workspace **GUID** (DEV) — candidate `d97a25d9-c310-4386-9052-327f5ca1018d` found in Fabric's commit message; **confirm against the portal URL** | `dbt debug`, `FABRIC_WORKSPACE_ID` | `docs/architecture/fabric-workspaces.md` |
+| **Merge `develop` → `dev`, then switch the Fabric workspace's Git branch, then delete `develop`** — in that order | 3 Fabric item definitions exist only on `develop` | [ADR-003](../../docs/adr/ADR-003-branch-strategy.md) |
 | SQL endpoint host (`<guid>.datawarehouse.fabric.microsoft.com`) | `dbt debug` | same |
 | Entra tenant id + service principal | local auth + CI auth | same |
 | **Lifecycle choice — Option A or B** | PROD promotion design | `docs/architecture/environment-strategy.md` |
 | `.env.example` at repo root | guide §2 artifact | blocked by an overbroad `Read(**/.env*)` deny rule in `.claude/settings.json`; content staged at `config/examples/env.example` |
 | Connect Fabric DEV workspace to Git | committing the dbt Job item definition | Fabric portal |
-| Claude Code restart | `dbt-fabric-warehouse` skill + 3 agents entering the roster | — |
 | Microsoft Learn MCP authorization | Fabric doc lookups; verifying the dbt Job portal steps | claude.ai connector settings |
 | North Star goals | plan/daily carry rule | `CLAUDE.md` |
 
-## Resolved today
+## Resolved — 2026-08-23
+
+- ✅ **The flow test closed** — `local → GitHub → Fabric dbt Job → DWH`; six `stg_shop__*` views created in `pub`
+- ✅ Fabric dbt Job connected to GitHub (`rusloc/APP`, project dir = repository root)
+- ✅ Scenario **A1** executed for real against `DWH` — no longer "structurally validated only"
+- ✅ `20407` GitHub download failure — resolved on the connection side
+- ✅ `20450` `dbt deps` exit 2 — `packages.yml` pinned a **non-existent** `tsql_utils` 0.11.x; pinned `1.2.0`
+- ✅ `alter_relation_comment` failure — `+persist_docs` removed from `dbt_project.yml`
+- ✅ Fabric↔GitHub runbooks written; PAT and permissions documented for the first time
+- ✅ Branch renamed `feature/scenario-a1` → `dev`; old branch deleted locally and remotely
+- ✅ Microsoft Learn MCP blocker worked around — docs reached directly over the web
+- ✅ `weekly-2026-W34.md` written (first weekly rollup)
+- ✅ **ADR-003** — `dev` is the Fabric DEV branch; `develop` retired. Six documents amended
+- ✅ **Claude Code restart done** — `dbt-fabric-warehouse` skill and all three agents (`dbt-modeler`, `fabric-sql`, `fabric-notebooks`) are in the loaded roster; open since 2026-08-22
+- ✅ **2026-08-22 closed retroactively** — daily flipped to `DAY CLOSED` with a verification addendum; `plan-2026-08-23.md` reconstructed to close the file-per-day gap
+
+## Resolved — 2026-08-22
 
 - ✅ Workspace name — `NEW_APP_CI_CD_FLOW_TEST`
 - ✅ Warehouse name — `DWH`
@@ -43,15 +60,18 @@ Fix is item M2–M5, M12 in the alignment change list.
 
 ## Next up
 
-1. Install dbt; fill the remaining GUID/host/tenant TODOs; `dbt deps && dbt debug && dbt parse`
-2. `dbt build --selector scenario_a1` locally — verify 6 views in `pub`, country_code returns 6 uppercase rows
-3. Push A1 on a feature branch → PR → `develop`
-4. Create the Fabric dbt Job (repo `rusloc/APP`, branch `develop`, project dir = repo root, `--selector scenario_a1`); correct the portal labels in the runbook afterwards
-5. Connect Fabric DEV to `/fabric/workspaces/data-platform`; commit the dbt Job item definition back to Git
-6. Load batch 2, re-run — the two `warn` uniqueness tests should fire and the build should still pass
-7. Scenario A2 (`dim_product`, table + `NOT ENFORCED` PK post-hook)
-8. Choose the lifecycle option and promote it to an ADR
-9. CI workflow in `.github/workflows/` (dbt deps → parse → compile)
+1. **Delete `develop` on the remote** (ADR-003 decided it; the branch still exists). Review `chore/monorepo-alignment` for deletion at the same time. Fix `CLAUDE.md:187`, which still says "no `develop` until the team is larger than one" — now wrong twice over.
+2. Connect Fabric DEV to `/fabric/workspaces/data-platform` on **`dev`** (mechanism 1 — still unmade). Follow `docs/runbooks/fabric-git-integration.md`; it has never been walked.
+3. Commit the dbt Job item definition back to Git; inspect `dbt-content.json` for the reported `workspaceId`/`artifactId` warehouse binding — confirms or kills that anti-pattern candidate.
+4. Correct the runbooks with what the first real run answered: PAT type and scopes that worked, whether the advanced-selector field honoured `--selector scenario_a1`, the real source-control field labels, whether one PAT served both connections.
+5. Write the anti-pattern entry — *config never executed once, presented as authoritative*. Two sightings; promotion rule met.
+6. Fix `+persist_docs` in the skill's scaffold (`assets/dbt_project.yml:31`) and correct `scenarios.md` B4 (hard error, not silent; belongs in Part C).
+7. Load batch 2, re-run — the two `warn` uniqueness tests should fire and the build should still pass.
+8. Scenario A2 (`dim_product`, table + `NOT ENFORCED` PK post-hook) — first table materialization, first `models/shop/marts/`.
+9. Python 3.12 + Azure CLI; pin `dbt-core~=1.11.0` / `dbt-fabric~=1.10.0` to mirror the runtime; fix `dbt-local-setup.md`.
+10. Clear the two dbt 1.11 deprecations in `_shop__models.yml` (7 + 2 occurrences) — errors under dbt 2.0.
+11. Choose the lifecycle option and promote it to an ADR.
+12. CI workflow in `.github/workflows/` (dbt deps → parse → compile).
 
 ## Parked
 
