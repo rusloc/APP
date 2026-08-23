@@ -1,0 +1,228 @@
+version: 2
+
+# Scenarios A2 - A15. Every model states its grain in one sentence; a model
+# whose grain cannot be stated in one sentence is two models.
+#
+# Test severity here follows one rule: a failure the CURRICULUM creates on
+# purpose is `warn`, a failure that means the model is broken is an error.
+# Staging keeps every duplicate the extract sends; the facts are where those
+# duplicates are supposed to be resolved, so uniqueness on a fact key is an
+# error-severity promise - except on fct_events, where duplication IS the
+# lesson.
+
+models:
+
+  # ── A2 ─────────────────────────────────────────────────────────────────────
+  - name: dim_product
+    description: >
+      One row per product_id. Type-1 - attributes are overwritten in place and
+      no history is kept. Rebuilt in full on every run. Scenario A2.
+    columns:
+      - name: product_key
+        description: >
+          Surrogate key, hashed from product_id. NOT NULL by construction via
+          isnull() in the surrogate_key macro - the NOT ENFORCED PK post-hook
+          fails on a nullable column.
+        tests:
+          - unique
+          - not_null
+      - name: product_id
+        description: Natural key.
+        tests:
+          - unique
+          - not_null
+      - name: category
+        tests:
+          - accepted_values:
+              values: ['hardware', 'software', 'service']
+      - name: unit_price
+        description: Current list price. Batch 2 raises product 110 by 10%.
+        tests:
+          - not_null
+      - name: is_discontinued
+        description: Batch 2 discontinues product 105. Discontinued, not deleted.
+
+  # ── A3 ─────────────────────────────────────────────────────────────────────
+  - name: fct_orders
+    description: >
+      One row per order_id. This is where the duplicate order_id 1157 that
+      staging deliberately keeps is finally resolved, by row_number() on
+      updated_at. Incremental merge. Scenario A3.
+    columns:
+      - name: order_id
+        description: >
+          Natural key and grain. Unique here at ERROR severity - unlike
+          stg_shop__orders, where the same test is warn. That promotion is the
+          entire point of the model.
+        tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: FK to dim_customer.
+        tests:
+          - not_null
+          # Warn, not error: batch 2 hard-deletes customer 40. Whether an
+          # order may reference a deleted customer is a modelling decision
+          # (A9's hard_deletes keeps the member, which is why this should
+          # pass) - not a reason to fail the build while it is being made.
+          - relationships:
+              to: ref('dim_customer')
+              field: customer_id
+              severity: warn
+      - name: order_status
+        tests:
+          - relationships:
+              to: ref('order_status')
+              field: status_code
+              severity: warn
+          - accepted_values:
+              values: ['new', 'paid', 'shipped', 'delivered', 'cancelled', 'refunded']
+      - name: updated_at
+        description: Incremental watermark. The filter uses this, never created_at.
+        tests:
+          - not_null
+      - name: is_deleted
+        description: >
+          Soft-delete flag, carried through rather than filtered. Deciding what
+          it means downstream is scenario B12.
+
+  # ── A4 ─────────────────────────────────────────────────────────────────────
+  - name: fct_order_lines
+    description: >
+      One row per (order_id, line_no). Incremental merge on a composite key,
+      with unit_price frozen against updates via merge_update_columns.
+      Scenario A4.
+    tests:
+      - unique_combination:
+          combination_of_columns: [order_id, line_no]
+    columns:
+      - name: order_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('fct_orders')
+              field: order_id
+              severity: warn
+      - name: line_no
+        tests:
+          - not_null
+      - name: product_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_product')
+              field: product_id
+              severity: warn
+      - name: unit_price
+        description: >
+          Price AT ORDER TIME. Deliberately excluded from merge updates, so it
+          keeps diverging from dim_product.unit_price once a price changes.
+          Both numbers are correct; they answer different questions.
+      - name: quantity
+        tests:
+          - not_null
+
+  # ── A5 + A15 ───────────────────────────────────────────────────────────────
+  - name: fct_events
+    description: >
+      One row per row RECEIVED - not one row per event_id. Append-only, so the
+      20 re-sent batch-2 events land as genuine duplicates. Carries the A15
+      full_refresh=false guard. Scenarios A5 and A15.
+    columns:
+      - name: event_id
+        description: >
+          NOT unique, by design. Expect exactly 20 duplicates after batch 2.
+        tests:
+          # Warn, and it is SUPPOSED to fire. This test is the instrument that
+          # measures A5's lesson, not a defect report.
+          - unique:
+              severity: warn
+          - not_null
+      - name: event_type
+        tests:
+          - accepted_values:
+              values: ['page_view', 'login', 'add_to_cart', 'checkout']
+      - name: event_at
+        tests:
+          - not_null
+
+  # ── A6 ─────────────────────────────────────────────────────────────────────
+  - name: fct_fx_rates
+    description: >
+      One row per (rate_date, currency). Loaded with delete+insert, where
+      unique_key is the PARTITION column rate_date rather than a row key, so a
+      restated day is replaced whole. Scenario A6.
+    tests:
+      # Error severity: a restatement REPLACES a day's rows. A duplicate here
+      # means delete+insert did not delete, which is a broken load.
+      - unique_combination:
+          combination_of_columns: [rate_date, currency]
+    columns:
+      - name: rate_date
+        tests:
+          - not_null
+      - name: currency
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['EUR', 'GBP', 'USD']
+      - name: rate_to_eur
+        tests:
+          - not_null
+
+  # ── A7 ─────────────────────────────────────────────────────────────────────
+  - name: fct_events_mb
+    description: >
+      One row per event_id, built one day at a time via the microbatch
+      strategy. The unique_key is what stops each daily slice appending
+      blindly. Scenario A7. UNVERIFIED against dbt-fabric 1.10.0.
+    columns:
+      - name: event_id
+        tests:
+          # Warn until microbatch is confirmed to work on this adapter. If it
+          # silently degrades to append-per-batch, this test is how you find
+          # out - and an error here would take the whole build down with it.
+          - unique:
+              severity: warn
+          - not_null
+      - name: event_at
+        description: The event_time column microbatch slices on.
+        tests:
+          - not_null
+
+  # ── A11 ────────────────────────────────────────────────────────────────────
+  - name: dim_customer
+    description: >
+      One row per VERSION of a customer - grain is (customer_id, valid_from),
+      not customer_id. Type-2, built from snap_shop__customers. Joining this to
+      a fact without a validity predicate multiplies rows. Scenario A11.
+    columns:
+      - name: customer_key
+        description: Surrogate key, hashed from (customer_id, dbt_valid_from).
+        tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: >
+          Natural key. NOT unique here - that is what type-2 means. Use
+          customer_key to join, customer_id to read.
+        tests:
+          - not_null
+      - name: valid_from
+        tests:
+          - not_null
+      - name: valid_to
+        description: >
+          9999-12-31 for the open version, never null. Null would make every
+          as-of join predicate silently false.
+        tests:
+          - not_null
+      - name: is_current
+        tests:
+          - not_null
+          - accepted_values:
+              values: [0, 1]
+      - name: segment
+        tests:
+          - accepted_values:
+              values: ['consumer', 'smb', 'enterprise']

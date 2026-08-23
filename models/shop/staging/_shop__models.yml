@@ -145,6 +145,12 @@ models:
     description: >
       One row per row in the events extract. 20 batch-2 rows re-send batch-1
       event_ids, so event_id is not unique across batches. Scenario A1.
+    config:
+      # A7. Declaring event_time here lets dbt push fct_events_mb's daily batch
+      # filter UP into this view instead of scanning the whole stream once per
+      # slice. Without it microbatch still works, but every one of the 8 daily
+      # batches reads all 364+ rows.
+      event_time: event_at
     columns:
       - name: event_id
         tests:

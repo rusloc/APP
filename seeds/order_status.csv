@@ -1,0 +1,7 @@
+status_code,status_name,is_terminal,sort_order
+new,New,0,1
+paid,Paid,0,2
+shipped,Shipped,0,3
+delivered,Delivered,1,4
+cancelled,Cancelled,1,5
+refunded,Refunded,1,6

@@ -45,6 +45,15 @@ vars:
 #
 models:
   iss_dwh:
+    # NO `ephemeral` materialization anywhere in this project (scenario A14).
+    # Ephemeral models are inlined into every consumer as a CTE. The house
+    # pattern gives every model its own `with source as (...)`, so an ephemeral
+    # model produces a WITH nested inside a WITH - which Fabric Warehouse does
+    # not accept. Worse, the error surfaces in the CONSUMING model, naming a
+    # file that is perfectly fine. Use `view`: on Fabric it resolves at query
+    # time just like an inlined CTE, and it is inspectable, testable and
+    # refable. See models/shop/intermediate/int_shop__order_line_totals.sql.
+
     # NO +persist_docs. dbt-fabric does not implement `alter_relation_comment`
     # or `alter_column_comment`, so enabling it makes EVERY model with a
     # description fail at the post-create step:

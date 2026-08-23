@@ -1,0 +1,62 @@
+version: 2
+
+# Scenario A12 — seeds with explicit column types.
+#
+# Without `column_types`, dbt lets the adapter guess from the CSV and Fabric
+# lands almost everything as varchar(8000). That is not a cosmetic problem:
+# a varchar(8000) join key defeats statistics, bloats the hash build side, and
+# makes a NOT ENFORCED key on a downstream dim meaningless.
+#
+# Verify after seeding, and do not take it on trust:
+#     select c.name, t.name type_name, c.max_length
+#     from sys.columns c
+#     join sys.types t on t.user_type_id = c.user_type_id
+#     where c.object_id = object_id('seeds.country_codes');
+#
+# BATCH-SIZE TRAP: dbt seeds via parameterised INSERTs and T-SQL caps a batch at
+# 2,100 parameters. `max_batch_size` is set to 200 in dbt_project.yml, which is
+# safe up to 10 columns (200 x 10 = 2,000). A 16-column seed needs it at 131 or
+# lower. Both seeds here are tiny, so the cap is never reached - but the rule is
+# columns x batch_size < 2100, and the failure is a runtime error, not a warning.
+
+seeds:
+
+  - name: country_codes
+    description: >
+      ISO-2 country lookup. The join target that scenario A1 exists to protect:
+      stg_shop__customers upper-cases country_code precisely so that a join to
+      iso2 does not silently drop the five lowercase rows under Fabric's
+      case-sensitive collation.
+    config:
+      column_types:
+        iso2: char(2)
+        country_name: varchar(100)
+    columns:
+      - name: iso2
+        description: Natural key. Grain of this seed.
+        tests:
+          - unique
+          - not_null
+
+  - name: order_status
+    description: >
+      Order status lookup. Carries all six valid statuses, including the two
+      not present in batch 1 - a status progression in a later batch must not
+      fail a relationship test against this table.
+    config:
+      column_types:
+        status_code: varchar(20)
+        status_name: varchar(50)
+        is_terminal: bit
+        sort_order: int
+    columns:
+      - name: status_code
+        description: Natural key. Matches stg_shop__orders.order_status, lower-cased.
+        tests:
+          - unique
+          - not_null
+      - name: sort_order
+        description: Display and progression order; 1 = earliest.
+        tests:
+          - unique
+          - not_null

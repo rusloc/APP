@@ -1,0 +1,27 @@
+version: 2
+
+models:
+
+  - name: int_shop__order_line_totals
+    description: >
+      One row per (order_id, line_no), with the discounted line amount computed
+      once. Exists as the converted end-state of scenario A14 - it was written
+      as `ephemeral`, which Fabric cannot support, and became a view. Also the
+      natural input for agg_daily_revenue in scenario B15.
+    tests:
+      - unique_combination:
+          combination_of_columns: [order_id, line_no]
+    columns:
+      - name: order_id
+        tests:
+          - not_null
+      - name: line_no
+        tests:
+          - not_null
+      - name: line_amount
+        description: >
+          round(quantity * unit_price * (1 - discount_pct/100), 2), rounded at
+          the line rather than at the sum. Reconciles to the invoice; rounding
+          the aggregate instead does not.
+        tests:
+          - not_null

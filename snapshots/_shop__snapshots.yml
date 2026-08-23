@@ -1,0 +1,61 @@
+version: 2
+
+# Scenarios A8, A9, A10 — SCD2 snapshots, YAML form (dbt >= 1.9).
+#
+# Both snapshots read the STAGING VIEW, never raw.customers. That is A8's trap:
+# snapshotting raw means unsupported types, mixed-case keys and any future
+# constraint problem land straight in the history table, and a snapshot's whole
+# value is that you cannot go back and fix it.
+#
+# ORDERING IS LOAD-BEARING: `dbt snapshot` must run before `dbt build` in every
+# schedule. dim_customer (A11) reads snap_shop__customers, and a snapshot that
+# has not run yet yields a dimension missing the version that was just
+# overwritten in the source. `dbt build` does run snapshots as part of the DAG,
+# which is one more reason the Fabric job should use `build` rather than `run`.
+
+snapshots:
+
+  # ── A8 + A9 ────────────────────────────────────────────────────────────────
+  # A8 is this snapshot WITHOUT the `hard_deletes` line; A9 adds it. They are
+  # the same object at two points in time, not two objects, so it is declared
+  # once in its A9 (final) form. To reproduce A8's baseline, comment out
+  # `hard_deletes` before the first run.
+  #
+  # Expected after batch 1: 40 rows, every dbt_valid_to null.
+  # Expected after batch 2: 44 rows - ids 3, 7, 12 and 15 each gain a closed row
+  # plus a new open row, id 41 appears, and id 40 (hard-deleted upstream) gets a
+  # closing row plus a new row carrying dbt_is_deleted = 'True'.
+  #
+  # Without `hard_deletes`, id 40 would simply stay open forever - the snapshot
+  # cannot distinguish "deleted" from "not in this extract" on its own.
+  - name: snap_shop__customers
+    relation: ref('stg_shop__customers')
+    config:
+      schema: snapshots
+      unique_key: customer_id
+      strategy: timestamp
+      updated_at: modified_at
+      hard_deletes: new_record
+
+  # ── A10 ────────────────────────────────────────────────────────────────────
+  # The `check` strategy compares column values instead of trusting a timestamp.
+  # Declared as a SECOND snapshot rather than by editing the one above, so the
+  # two strategies can be compared side by side on the same source.
+  #
+  # Only segment and credit_limit are tracked. Expected after batch 2: new
+  # versions for ids 3 and 12 ONLY. Id 7 changed country_code and id 15 changed
+  # is_active - both are real changes, and both are deliberately invisible here.
+  #
+  # That is the trade-off worth understanding: `check` lets you decide what
+  # counts as a change, at the cost of comparing every listed column on every
+  # row on every run. Use `timestamp` whenever modified_at is trustworthy; use
+  # `check` when it is not, or when most columns are noise.
+  #
+  # Try `check_cols: all` and confirm it collapses to A8's behaviour.
+  - name: snap_shop__customers_check
+    relation: ref('stg_shop__customers')
+    config:
+      schema: snapshots
+      unique_key: customer_id
+      strategy: check
+      check_cols: [segment, credit_limit]
